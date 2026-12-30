@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Refit;
 using ShopApiAggregator.Domain.Offers;
@@ -47,6 +48,30 @@ public class ShopifyConnectorTests
         var logs = shop.Logger.Collector.GetSnapshot();
         await Assert.That(logs.Count).IsEqualTo(3);
         await Assert.That(logs.All(log => log.Level == LogLevel.Warning && log.Message.Contains("Shop"))).IsTrue();
+    }
+
+    [Test]
+    public async Task SearchAsync_NoReadableProduct_Throws()
+    {
+        using var shop = new FakeShop(Address, """
+            {"resources":{"results":{"products":[
+             {"title":"Renamed price","type":"Graphic Card","amount":"10.00","available":true,"url":"/products/a"},
+             {"title":"Renamed price","type":"Graphic Card","amount":"20.00","available":true,"url":"/products/b"}]}}}
+            """);
+
+        await Assert.That(() => SearchAsync(shop)).Throws<JsonException>();
+    }
+
+    [Test]
+    public async Task SearchAsync_OnlyUnpricedProducts_ReturnsEmptyList()
+    {
+        using var shop = new FakeShop(Address, """
+            {"resources":{"results":{"products":[
+             {"title":"Call for price","type":"Graphic Card","price":"0.00","available":true,"url":"/products/a"},
+             {"title":"Call for price","type":"Graphic Card","price":"","available":true,"url":"/products/b"}]}}}
+            """);
+
+        await Assert.That(await SearchAsync(shop)).IsEmpty();
     }
 
     [Test]

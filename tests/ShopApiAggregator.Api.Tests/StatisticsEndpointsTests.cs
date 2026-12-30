@@ -15,7 +15,7 @@ public class StatisticsEndpointsTests
         await Assert.That(apis.GetTexts("name").SequenceEqual(
             ["Computer Lounge", "EliteHubs", "Kryptronix", "Frankfurter"])).IsTrue();
         await Assert.That(apis[0].GetRawText()).IsEqualTo(
-            """{"name":"Computer Lounge","totalRequests":0,"failedRequests":0,"averageResponseTimeMs":null,"buckets":[{"name":"fast","requests":0,"averageResponseTimeMs":null},{"name":"average","requests":0,"averageResponseTimeMs":null},{"name":"slow","requests":0,"averageResponseTimeMs":null}]}""");
+            """{"name":"Computer Lounge","totalRequests":0,"failedRequests":0,"averageResponseTimeMs":null,"buckets":[{"name":"Fast","requests":0,"averageResponseTimeMs":null},{"name":"Average","requests":0,"averageResponseTimeMs":null},{"name":"Slow","requests":0,"averageResponseTimeMs":null}]}""");
     }
 
     [Test]
@@ -24,7 +24,7 @@ public class StatisticsEndpointsTests
         await using var factory = new ApiFactory();
         var client = await factory.CreateLoggedInClientAsync();
         await client.GetJsonAsync("/api/v1/offers?search=rtx 5070");
-        await client.GetJsonAsync("/api/v1/offers?search=RTX  5070&sortBy=price");
+        await client.GetJsonAsync("/api/v1/offers?search=RTX  5070&sortBy=Price");
 
         var apis = (await client.GetJsonAsync("/api/v1/statistics")).GetProperty("apis");
 

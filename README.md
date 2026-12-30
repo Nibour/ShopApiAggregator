@@ -23,7 +23,7 @@ With Docker, on `http://localhost:8080`:
 docker compose up --build
 ```
 
-Or with the [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.400 or later, on `http://localhost:5039`:
+Or with the [.NET SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 10.0.400 or a later 10.0 version, on `http://localhost:5039`:
 
 ```bash
 dotnet run --project src/ShopApiAggregator.Api
@@ -42,7 +42,7 @@ TOKEN=$(curl -s $HOST/api/v1/auth/token \
   -d '{"username":"demo","password":"demo"}' | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
 
 curl -H "Authorization: Bearer $TOKEN" "$HOST/api/v1/shops"
-curl -H "Authorization: Bearer $TOKEN" "$HOST/api/v1/offers?search=rtx%205070&currency=USD&sortBy=price"
+curl -H "Authorization: Bearer $TOKEN" "$HOST/api/v1/offers?search=rtx%205070&currency=USD&sortBy=Price"
 curl -H "Authorization: Bearer $TOKEN" "$HOST/api/v1/statistics"
 ```
 
@@ -53,7 +53,7 @@ $apiHost = "http://localhost:8080"
 $login = Invoke-RestMethod "$apiHost/api/v1/auth/token" -Method Post -ContentType "application/json" -Body '{"username":"demo","password":"demo"}'
 $headers = @{ Authorization = "Bearer $($login.accessToken)" }
 
-Invoke-RestMethod "$apiHost/api/v1/offers?search=rtx%205070&currency=USD&sortBy=price" -Headers $headers | ConvertTo-Json -Depth 5
+Invoke-RestMethod "$apiHost/api/v1/offers?search=rtx%205070&currency=USD&sortBy=Price" -Headers $headers | ConvertTo-Json -Depth 5
 ```
 
 [ShopApiAggregator.Api.http](src/ShopApiAggregator.Api/ShopApiAggregator.Api.http) has a ready-made request for every endpoint, filter and error. Run its login first. JetBrains editors such as Rider then reuse the token automatically; in other editors, paste it as described at the top of the file.
@@ -109,10 +109,10 @@ Returns a token that works for `expiresIn` seconds, or `401` if the login is wro
 | `currency` | The currency to compare prices in. The codes are in `/api/v1/currencies`. Default: `EUR` |
 | `minPrice`, `maxPrice` | The price range in the chosen currency, including both ends |
 | `inStock` | `true` for offers in stock, `false` for those out of stock |
-| `sortBy` | `relevance` (default), `price` or `name` |
-| `sortOrder` | `asc` (default) or `desc`. It has no effect on relevance. |
+| `sortBy` | `Relevance` (default), `Price` or `Name`, written exactly like this |
+| `sortOrder` | `Ascending` (default) or `Descending`, written exactly like this. It has no effect on relevance. |
 
-Upper and lower case don't matter, and an empty parameter counts as missing.
+For the other parameters, upper and lower case don't matter. An empty parameter counts as missing.
 
 ```json
 {
@@ -167,16 +167,16 @@ The requests sent to each external API since startup, grouped by how quickly it 
       "failedRequests": 1,
       "averageResponseTimeMs": 412.6,
       "buckets": [
-        { "name": "fast", "requests": 0, "averageResponseTimeMs": null },
-        { "name": "average", "requests": 2, "averageResponseTimeMs": 171.0 },
-        { "name": "slow", "requests": 10, "averageResponseTimeMs": 460.9 }
+        { "name": "Fast", "requests": 0, "averageResponseTimeMs": null },
+        { "name": "Average", "requests": 2, "averageResponseTimeMs": 171.0 },
+        { "name": "Slow", "requests": 10, "averageResponseTimeMs": 460.9 }
       ]
     }
   ]
 }
 ```
 
-`fast` is below 100 ms, `average` is 100 to 200 ms, and `slow` is above 200 ms. Distant shops may never be fast, so both limits can be changed in the [settings](#settings).
+`Fast` is below 100 ms, `Average` is 100 to 200 ms, and `Slow` is above 200 ms. Distant shops may never be fast, so both limits can be changed in the [settings](#settings).
 
 ## How it works
 
@@ -227,7 +227,7 @@ The reasons behind the design are described in more detail in the [design docume
 
 ## Settings
 
-The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.json). Each can be replaced by an environment variable with two underscores between the parts, such as `Http__RequestsPerMinute=10`. Wrong settings stop the application at startup with a message that names the setting.
+The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.json). Each can be replaced by an environment variable with two underscores between the parts, such as `Http__RequestsPerMinute=10`. Times are written as `hh:mm:ss`; a number alone means days. Wrong settings stop the application at startup with a message that names the setting.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -237,14 +237,14 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 | `Cache:ExchangeRates` | `06:00:00` | How long the exchange rates are kept |
 | `Cache:Currencies` | `06:00:00` | How long the list of currencies is kept |
 | `Cache:SizeLimitBytes` | `52428800` (50 MB) | The largest size of the cache |
-| `Http:AttemptTimeout` | `00:00:05` | The longest time for one attempt |
-| `Http:TotalTimeout` | `00:00:12` | The longest time for a request with its retry |
+| `Http:AttemptTimeout` | `00:00:05` | The longest time for one attempt, at least 10 ms |
+| `Http:TotalTimeout` | `00:00:12` | The longest time for a request with its retry, at most 1 day |
 | `Http:RetryDelay` | `00:00:00.500` | The approximate wait before the retry |
 | `Http:RequestsPerMinute` | `30` | The most requests we send to one API in a minute |
 | `Http:DefaultPause` | `00:01:00` | The pause after a failure, if the API doesn't ask for another |
 | `Http:MaxPause` | `01:00:00` | The longest pause an API can ask for |
-| `Statistics:FastBelowMs` | `100` | Requests below this are `fast` |
-| `Statistics:SlowAboveMs` | `200` | Requests above this are `slow` |
+| `Statistics:FastBelowMs` | `100` | Requests below this are `Fast` |
+| `Statistics:SlowAboveMs` | `200` | Requests above this are `Slow` |
 | `Anomalies:Interval` | `00:01:00` | The time between two checks for slow APIs |
 | `Anomalies:Window` | `00:05:00` | How far back a request counts as recent |
 | `Anomalies:PercentAbove` | `50` | How far the recent average must be above the overall one |

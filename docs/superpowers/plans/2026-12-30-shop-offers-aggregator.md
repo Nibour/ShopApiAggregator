@@ -18,7 +18,6 @@
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
 - **Never call a shop during development**, except the one approved check in Task 13.
-- Do not open `/home/nikos/Workspace/Other/ApiAggregator`.
 - Warnings fail the build. Only .NET's default compiler and analyzer rules apply: no StyleCop, `.editorconfig` or `.globalconfig`. Follow the usual .NET conventions: 4-space indent, file-scoped namespaces, `using` lines at the top, one type per file.
 - Latest stable packages only, no previews. Packages released with .NET stay on 10.x.
 - Work directly on `main`. **Stop after every task without committing**, so the project owner can review the changes in the working tree. Commit only after they approve, then start the next task.
@@ -581,7 +580,7 @@ WooCommerce, address `https://kryptronix.in/`:
 | `GetShops_Always_ListsShopsWithoutCallingThem` | Three names and websites, 0 external requests |
 | `GetCurrencies_Available_ReturnsSortedList` | Only real currencies, sorted by code |
 | `GetCurrencies_Unavailable_Returns503` | `ProblemDetails` |
-| `GetStatistics_AfterRepeatedSearch_CountsRealRequestsOnly` | The same search twice gives 1 request per shop; bucket names are `fast`, `average`, `slow` |
+| `GetStatistics_AfterRepeatedSearch_CountsRealRequestsOnly` | The same search twice gives 1 request per shop; bucket names are `Fast`, `Average`, `Slow` |
 
 - [x] **Step 3: Run** `dotnet test --project tests/ShopApiAggregator.Api.Tests`. Expected: FAIL with `404`.
 - [x] **Step 4: Implement.**
@@ -661,3 +660,17 @@ Settings section `Auth`: `Issuer` and `Audience` = `ShopApiAggregator`, `TokenLi
 - [x] **Step 4: Verify without external calls.** `dotnet build ShopApiAggregator.slnx` with 0 warnings, and `dotnet test --solution ShopApiAggregator.slnx`. Then `docker compose up --build -d`, and follow the README's commands for the token, `/api/v1/shops` and `/api/v1/statistics`.
 - [x] **Step 5: Ask the project owner** for one real search. It sends one request to each shop and one to Frankfurter. With their yes, search `rtx 5070` in the running container, compare the offers with the shops' pages, and look at the statistics. Don't repeat it on failure; read the logs first.
 - [x] **Step 6: Stop the container** with `docker compose down`, and **commit** `Add the README and ready-made requests`
+
+## After the final review
+
+The review of the whole project found nothing critical or important, and seven small problems, all fixed:
+
+- [x] Timeouts that Polly doesn't accept (outside 10 ms to 1 day) and a retry delay longer than the total timeout stop the application at startup.
+- [x] OpenAPI marks `search` as required.
+- [x] If a shop sends products and none can be read, the shop has failed. An empty list is no longer cached.
+- [x] A price too large to convert gives `convertedPrice: null` instead of `500`.
+- [x] `minPrice`, `maxPrice`, `inStock`, `sortBy` and `sortOrder` that contain only spaces are ignored.
+- [x] No redirect to HTTPS, which only caused a warning over plain HTTP.
+- [x] The README names the right SDK versions and explains how times are written.
+
+The project owner also asked for enums instead of text in `OfferRequest`: `OfferSort` and .NET's own `ListSortDirection`. ASP.NET Core reads enums case-sensitively, so the values are now `Price` and `Descending` instead of `price` and `desc`. The statistics return `PerformanceBucket` the same way: `Fast`, `Average` and `Slow`.

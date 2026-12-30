@@ -108,13 +108,13 @@ GET {{host}}/api/v1/offers?search={{search}}&minPrice=300&maxPrice=1000
 Authorization: Bearer {{token}}
 
 ### Cheapest first
-GET {{host}}/api/v1/offers?search={{search}}&sortBy=price
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=Price
 Authorization: Bearer {{token}}
 
 ### Most expensive first
-GET {{host}}/api/v1/offers?search={{search}}&sortBy=price&sortOrder=desc
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=Price&sortOrder=Descending
 Authorization: Bearer {{token}}
 
 ### By name
-GET {{host}}/api/v1/offers?search={{search}}&sortBy=name
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=Name
 Authorization: Bearer {{token}}

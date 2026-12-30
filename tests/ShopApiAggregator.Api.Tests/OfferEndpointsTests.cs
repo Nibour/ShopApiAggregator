@@ -37,10 +37,10 @@ public class OfferEndpointsTests
 
     [Test]
     [Arguments("shop=COMPUTER LOUNGE", "ASUS GeForce RTX 5070 Ti TUF|Prism RTX 5070 Gaming PC")]
-    [Arguments("category=graphic&maxPrice=1500&sortBy=price", "Zotac RTX 5070 Solid|MSI GeForce RTX 5070 Shadow")]
-    [Arguments("category=graphic&minPrice=1000&sortBy=PRICE&sortOrder=DESC", "ASUS GeForce RTX 5070 Ti TUF|MSI GeForce RTX 5070 Shadow")]
+    [Arguments("category=graphic&maxPrice=1500&sortBy=Price", "Zotac RTX 5070 Solid|MSI GeForce RTX 5070 Shadow")]
+    [Arguments("category=graphic&minPrice=1000&sortBy=Price&sortOrder=Descending", "ASUS GeForce RTX 5070 Ti TUF|MSI GeForce RTX 5070 Shadow")]
     [Arguments("inStock=false", "Zotac RTX 5070 Solid")]
-    [Arguments("inStock=true&sortBy=name&sortOrder=desc", "Prism RTX 5070 Gaming PC|MSI GeForce RTX 5070 Shadow|ASUS GeForce RTX 5070 Ti TUF")]
+    [Arguments("inStock=true&sortBy=Name&sortOrder=Descending", "Prism RTX 5070 Gaming PC|MSI GeForce RTX 5070 Shadow|ASUS GeForce RTX 5070 Ti TUF")]
     public async Task Search_FiltersAndSorting_AreApplied(string parameters, string expectedNames)
     {
         await using var factory = new ApiFactory();
@@ -105,9 +105,9 @@ public class OfferEndpointsTests
     [Arguments("search=a", "search", "2 to 100 characters")]
     [Arguments("search=%20a%20", "search", "2 to 100 characters")]
     [Arguments("search=rtx&shop=nope", "shop", "Computer Lounge, EliteHubs, Kryptronix")]
-    [Arguments("search=rtx&sortBy=nope", "sortBy", "relevance, price, name")]
-    [Arguments("search=rtx&sortBy=1", "sortBy", "relevance, price, name")]
-    [Arguments("search=rtx&sortOrder=nope", "sortOrder", "asc, desc")]
+    [Arguments("search=rtx&sortBy=nope", "sortBy", "Relevance, Price, Name")]
+    [Arguments("search=rtx&sortBy=price", "sortBy", "Relevance, Price, Name")]
+    [Arguments("search=rtx&sortOrder=nope", "sortOrder", "Ascending, Descending")]
     [Arguments("search=rtx&minPrice=-1", "minPrice", "negative")]
     [Arguments("search=rtx&maxPrice=-1", "maxPrice", "negative")]
     [Arguments("search=rtx&minPrice=5&maxPrice=1", "minPrice", "maxPrice")]
@@ -159,13 +159,18 @@ public class OfferEndpointsTests
     }
 
     [Test]
-    public async Task Search_EmptyOptionalParameters_AreIgnored()
+    [Arguments("")]
+    [Arguments("%20")]
+    public async Task Search_EmptyOptionalParameters_AreIgnored(string empty)
     {
         await using var factory = new ApiFactory();
         var client = await factory.CreateLoggedInClientAsync();
 
+        string[] parameters =
+            ["shop", "category", "currency", "minPrice", "maxPrice", "inStock", "sortBy", "sortOrder"];
+
         var answer = await client.GetJsonAsync(
-            "/api/v1/offers?search=rtx&shop=&category=&currency=&minPrice=&maxPrice=&inStock=&sortBy=&sortOrder=");
+            $"/api/v1/offers?search=rtx&{string.Join('&', parameters.Select(parameter => $"{parameter}={empty}"))}");
 
         var offers = answer.GetProperty("offers");
         await Assert.That(offers.GetArrayLength()).IsEqualTo(4);

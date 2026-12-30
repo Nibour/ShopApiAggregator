@@ -197,8 +197,8 @@ All errors are `ProblemDetails`. Every endpoint has OpenAPI metadata.
 | `currency` | Three-letter code of the currency to compare prices in, ignoring case. Default `EUR` |
 | `minPrice`, `maxPrice` | Price range in the chosen currency, both inclusive |
 | `inStock` | `true` or `false` |
-| `sortBy` | `relevance` (default), `price` or `name` |
-| `sortOrder` | `asc` (default) or `desc` |
+| `sortBy` | `Relevance` (default), `Price` or `Name`, case-sensitive |
+| `sortOrder` | `Ascending` (default) or `Descending`, case-sensitive |
 
 Example answer for `search=rtx 5070&currency=USD`:
 
@@ -262,9 +262,9 @@ If Frankfurter is unavailable and the list isn't in the cache, the answer is `50
       "failedRequests": 1,
       "averageResponseTimeMs": 412.5,
       "buckets": [
-        { "name": "fast", "requests": 0, "averageResponseTimeMs": null },
-        { "name": "average", "requests": 2, "averageResponseTimeMs": 171.0 },
-        { "name": "slow", "requests": 10, "averageResponseTimeMs": 460.8 }
+        { "name": "Fast", "requests": 0, "averageResponseTimeMs": null },
+        { "name": "Average", "requests": 2, "averageResponseTimeMs": 171.0 },
+        { "name": "Slow", "requests": 10, "averageResponseTimeMs": 460.8 }
       ]
     }
   ]

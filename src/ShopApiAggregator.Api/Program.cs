@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ShopApiAggregator.Api.Auth;
 using ShopApiAggregator.Api.Currencies;
 using ShopApiAggregator.Api.Offers;
@@ -14,6 +15,8 @@ builder.Services.AddOpenApi(options => options
     .AddOperationTransformer<BearerSecurityTransformer>());
 builder.Services.AddProblemDetails();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddJwtLogin();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -29,7 +32,6 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 

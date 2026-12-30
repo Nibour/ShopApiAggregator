@@ -26,7 +26,8 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
         CheckShop(request, errors);
         CheckPrices(request, context.HttpContext.Request.Query, errors);
         CheckStock(request, context.HttpContext.Request.Query, errors);
-        CheckSorting(request, errors);
+        CheckEnum("sortBy", request.SortBy, context.HttpContext.Request.Query, errors);
+        CheckEnum("sortOrder", request.SortOrder, context.HttpContext.Request.Query, errors);
 
         if (errors.Count == 0)
         {
@@ -112,28 +113,28 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
         }
     }
 
-    /// <summary>Checks what to sort by, and the direction.</summary>
-    /// <param name="request">The parameters.</param>
-    /// <param name="errors">Collects the errors.</param>
-    private static void CheckSorting(OfferRequest request, Dictionary<string, string[]> errors)
-    {
-        CheckChoice("sortBy", request.SortBy, OfferRequest.SortFields.Keys, errors);
-        CheckChoice("sortOrder", request.SortOrder, OfferRequest.SortOrders.Keys, errors);
-    }
-
     /// <summary>Checks a parameter that has a fixed set of values.</summary>
+    /// <typeparam name="TEnum">The values it can have.</typeparam>
     /// <param name="name">The name of the parameter.</param>
-    /// <param name="value">The value.</param>
-    /// <param name="choices">The values it can have, in any letter case.</param>
+    /// <param name="value">The value, or <see langword="null"/> if it is missing or can't be read.</param>
+    /// <param name="query">The parameters as text.</param>
     /// <param name="errors">Collects the errors.</param>
-    private static void CheckChoice(
-        string name, string? value, IEnumerable<string> choices, Dictionary<string, string[]> errors)
+    private static void CheckEnum<TEnum>(
+        string name, TEnum? value, IQueryCollection query, Dictionary<string, string[]> errors)
+        where TEnum : struct, Enum
     {
-        if (OfferRequest.Clean(value) is { } given && !choices.Contains(given, StringComparer.OrdinalIgnoreCase))
+        if (IsUnreadable(name, value, query))
         {
-            errors[name] = [$"{name} must be one of: {string.Join(", ", choices)}."];
+            errors[name] = [DescribeChoices(name, Enum.GetNames<TEnum>())];
         }
     }
+
+    /// <summary>Describes which values a parameter can have.</summary>
+    /// <param name="name">The name of the parameter.</param>
+    /// <param name="choices">The values.</param>
+    /// <returns>The error message.</returns>
+    private static string DescribeChoices(string name, IEnumerable<string> choices) =>
+        $"{name} must be one of: {string.Join(", ", choices)}.";
 
     /// <summary>Checks whether a parameter was sent but isn't of the right type.</summary>
     /// <typeparam name="T">The type of the parameter.</typeparam>
@@ -143,7 +144,7 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
     /// <returns><see langword="true"/> if the parameter can't be read.</returns>
     /// <remarks>ASP.NET Core only reports that something is wrong, not which parameter.</remarks>
     private static bool IsUnreadable<T>(string name, T? value, IQueryCollection query)
-        where T : struct => value is null && !string.IsNullOrEmpty(query[name]);
+        where T : struct => value is null && !string.IsNullOrWhiteSpace(query[name]);
 
     /// <summary>Checks whether a number was written with a comma.</summary>
     /// <param name="name">The name of the parameter.</param>
@@ -155,8 +156,16 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
     /// <summary>Checks the shop.</summary>
     /// <param name="request">The parameters.</param>
     /// <param name="errors">Collects the errors.</param>
-    private void CheckShop(OfferRequest request, Dictionary<string, string[]> errors) =>
-        CheckChoice("shop", request.Shop, connectors.Select(connector => connector.Shop.Name), errors);
+    /// <remarks>The shops come from the settings, so they can't be an enum.</remarks>
+    private void CheckShop(OfferRequest request, Dictionary<string, string[]> errors)
+    {
+        var shops = connectors.Select(connector => connector.Shop.Name).ToList();
+
+        if (OfferRequest.Clean(request.Shop) is { } shop && !shops.Contains(shop, StringComparer.OrdinalIgnoreCase))
+        {
+            errors["shop"] = [DescribeChoices("shop", shops)];
+        }
+    }
 
     /// <summary>Checks the currency.</summary>
     /// <param name="request">The parameters.</param>

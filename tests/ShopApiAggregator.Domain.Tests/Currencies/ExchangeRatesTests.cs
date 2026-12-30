@@ -109,6 +109,14 @@ public class ExchangeRatesTests
     }
 
     [Test]
+    public async Task Convert_AmountTooLarge_ReturnsNull()
+    {
+        var converted = Rates.Convert(decimal.MaxValue, "NZD", "INR");
+
+        await Assert.That(converted).IsNull();
+    }
+
+    [Test]
     public async Task Convert_NoRates_ReturnsNull()
     {
         var converted = ExchangeRates.None.Convert(1m, "INR", "EUR");
