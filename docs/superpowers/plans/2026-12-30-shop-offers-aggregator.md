@@ -141,20 +141,22 @@ public sealed record ExchangeRates(IReadOnlyDictionary<string, decimal> PerEuro)
 
 Currency codes are upper case everywhere inside the application.
 
-- [ ] **Step 1: Write the failing tests** with rates `EUR 1`, `INR 99.73`, `NZD 1.9851`, `USD 1.0675`:
+- [x] **Step 1: Write the failing tests** with rates `EUR 1`, `INR 99.73`, `NZD 1.9851`, `USD 1.0675`:
 
 | Test | Assertion |
 |---|---|
 | `Convert_ShopCurrencyToEuro_DividesByRate` | `Convert(3199m, "NZD", "EUR")` is `1611.51m` |
 | `Convert_EuroToOther_MultipliesByRate` | `Convert(100m, "EUR", "USD")` is `106.75m` |
 | `Convert_TwoOtherCurrencies_GoesThroughEuro` | `Convert(107618m, "INR", "USD")` is `1151.93m` |
+| `Convert_SmallAmount_RoundsOnlyTheResult` | `Convert(1m, "NZD", "INR")` is `50.24m`; rounding the euro step too would give `49.87m` |
+| `Convert_HalfCent_RoundsUp` | `0.125m` at a rate of 1 is `0.13m` |
 | `Convert_SameCurrency_ReturnsAmountUnchanged` | `Convert(10.005m, "INR", "INR")` is `10.005m`, also on `None` |
 | `Convert_RateMissing_ReturnsNull` | `Convert(1m, "INR", "XXX")`, `Convert(1m, "XXX", "INR")` and `None.Convert(1m, "INR", "EUR")` are `null` |
 
-- [ ] **Step 2: Run** `dotnet test --project tests/ShopApiAggregator.Domain.Tests`. Expected: build error, the types don't exist.
-- [ ] **Step 3: Implement the types.** Round once, at the end: two decimals, `MidpointRounding.AwayFromZero`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add offers and currency conversion`
+- [x] **Step 2: Run** `dotnet test --project tests/ShopApiAggregator.Domain.Tests`. Expected: build error, the types don't exist.
+- [x] **Step 3: Implement the types.** Round once, at the end: two decimals, `MidpointRounding.AwayFromZero`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add offers and currency conversion`
 
 ---
 
