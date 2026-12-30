@@ -9,7 +9,7 @@ Build the service described in the assignment `API_Aggregator_Assignment_II.docx
 
 A caller searches for a product and gets one list of offers from several real hardware shops, with every price also shown in a currency the caller chooses, so the offers can be compared.
 
-We take the project to be a job-application assignment. A reviewer will judge the code, tests and documentation as much as the features.
+The code, tests and documentation matter as much as the features.
 
 ### How the assignment is covered
 
@@ -28,7 +28,7 @@ We take the project to be a job-application assignment. A reviewer will judge th
 | Request statistics with performance buckets, in memory | `GET /api/v1/statistics`, Statistics |
 | Optional: JWT bearer authentication | `POST /api/v1/auth/token`, `POST /api/v1/auth/refresh` |
 | Optional: background check that logs anomalies | Anomaly check |
-| Solution in a GitHub or similar repository | `github.com/Nibour/ShopApiAggregator`, currently private. The reviewer needs access. |
+| Solution in a GitHub or similar repository | [github.com/Nibour/ShopApiAggregator](https://github.com/Nibour/ShopApiAggregator) |
 
 ## Goals
 
