@@ -75,10 +75,11 @@ public class LookupEndpointsTests
 
         var paths = document.GetProperty("paths");
         await Assert.That(paths.EnumerateObject().Select(path => path.Name)).IsEquivalentTo(
-            ["/api/v1/offers", "/api/v1/shops", "/api/v1/currencies", "/api/v1/statistics", ApiFactory.TokenPath]);
+            ["/api/v1/offers", "/api/v1/shops", "/api/v1/currencies", "/api/v1/statistics", ApiFactory.TokenPath,
+                ApiFactory.RefreshPath]);
         foreach (var path in paths.EnumerateObject())
         {
-            var operation = path.Value.GetProperty(path.Name == ApiFactory.TokenPath ? "post" : "get");
+            var operation = path.Value.GetProperty(path.Name.StartsWith("/api/v1/auth/", StringComparison.Ordinal) ? "post" : "get");
             await Assert.That(operation.GetProperty("operationId").GetString()).IsNotEmpty();
             await Assert.That(operation.GetProperty("summary").GetString()).IsNotEmpty();
             await Assert.That(operation.GetProperty("tags").GetArrayLength()).IsEqualTo(1);

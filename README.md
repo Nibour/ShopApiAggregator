@@ -66,13 +66,14 @@ The shops belong to other people, so please don't send them many different searc
 
 | Endpoint | Purpose |
 |---|---|
-| [`POST /api/v1/auth/token`](#post-apiv1authtoken) | Get a token |
+| [`POST /api/v1/auth/token`](#post-apiv1authtoken) | Log in and get the tokens |
+| [`POST /api/v1/auth/refresh`](#post-apiv1authrefresh) | Get new tokens without logging in again |
 | [`GET /api/v1/offers`](#get-apiv1offers) | Search the shops |
 | [`GET /api/v1/shops`](#get-apiv1shops) | List the shops |
 | [`GET /api/v1/currencies`](#get-apiv1currencies) | List the currencies |
 | [`GET /api/v1/statistics`](#get-apiv1statistics) | See how the external APIs perform |
 
-Every endpoint except the first needs the header `Authorization: Bearer <token>`, and answers `401` without a valid token. In Development, `/scalar` shows them all in the browser, and the OpenAPI document is at `/openapi/v1.json`.
+Every endpoint except the first two needs the header `Authorization: Bearer <token>`, and answers `401` without a valid token. In Development, `/scalar` shows them all in the browser, and the OpenAPI document is at `/openapi/v1.json`.
 
 All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/rfc9457) format. A search with several mistakes reports all of them at once:
 
@@ -95,11 +96,21 @@ All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/r
 { "username": "demo", "password": "demo" }
 ```
 
-Returns a token that works for `expiresIn` seconds, or `401` if the login is wrong:
+Returns an access token that works for `expiresIn` seconds and a refresh token to renew it, or `401` if the login is wrong:
 
 ```json
-{ "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresIn": 3600 }
+{ "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "q83vEjRW..." }
 ```
+
+### `POST /api/v1/auth/refresh`
+
+```json
+{ "refreshToken": "q83vEjRW..." }
+```
+
+Returns the same as the login, with a new access token and a new refresh token, or `401` if the refresh token is unknown, expired or already used.
+
+Each refresh token works once. If a used one is sent again, someone may have stolen it, so that login can't be renewed any more and the user has to log in again. Access tokens that were already handed out keep working until they expire.
 
 ### `GET /api/v1/offers`
 
@@ -264,9 +275,10 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 | `Anomalies:PercentAbove` | `50` | How far the recent average must be above the overall one |
 | `Anomalies:MinimumRequests` | `3` | How many recent requests are needed to judge |
 | `Auth:Issuer`, `Auth:Audience` | `ShopApiAggregator` | Who creates the tokens, and who they are for |
-| `Auth:TokenLifetime` | `01:00:00` | How long a token works |
+| `Auth:TokenLifetime` | `00:15:00` | How long an access token works |
+| `Auth:RefreshTokenLifetime` | `7.00:00:00` | How long a refresh token works: 7 days, starting again with each new one |
 | `Auth:Username`, `Auth:Password` | none; `demo` in Development | The only user |
-| `Auth:SigningKey` | none | Signs the tokens, at least 32 bytes |
+| `Auth:SigningKey` | none | Signs the access tokens, at least 32 bytes |
 
 **Outside Development**, the application doesn't start without a username, a password and a signing key. In Development, an empty signing key is replaced by a random one at every start.
 
@@ -307,5 +319,5 @@ The tests never call a real API and don't wait for real time to pass. They cover
 - The currency of a Shopify shop comes from the settings. If a shop shows visitors from your country another currency, its prices are read wrongly.
 - The answer doesn't say whether a shop was unavailable.
 - There is one user, and no limit on login attempts.
-- Cache and statistics are kept in memory and are lost on restart. So are tokens, unless a signing key is configured.
+- Cache and statistics are kept in memory and are lost on restart. So are refresh tokens, and access tokens too unless a signing key is configured.
 - The shops can change or block their public APIs at any time.

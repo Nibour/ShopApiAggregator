@@ -20,9 +20,13 @@ public sealed record AuthSettings
     [Required]
     public string Audience { get; init; } = "ShopApiAggregator";
 
-    /// <summary>Gets how long a token can be used.</summary>
+    /// <summary>Gets how long an access token can be used.</summary>
     [Positive]
-    public TimeSpan TokenLifetime { get; init; } = TimeSpan.FromHours(1);
+    public TimeSpan TokenLifetime { get; init; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>Gets how long a refresh token can be exchanged for new tokens.</summary>
+    [Positive]
+    public TimeSpan RefreshTokenLifetime { get; init; } = TimeSpan.FromDays(7);
 
     /// <summary>Gets the name of the only user.</summary>
     [Required]

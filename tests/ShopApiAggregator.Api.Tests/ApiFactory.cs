@@ -12,6 +12,7 @@ namespace ShopApiAggregator.Api.Tests;
 internal sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string TokenPath = "/api/v1/auth/token";
+    public const string RefreshPath = "/api/v1/auth/refresh";
 
     public FakeExternalApis ExternalApis { get; } = new();
 

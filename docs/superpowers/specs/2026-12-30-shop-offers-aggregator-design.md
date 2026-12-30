@@ -39,7 +39,7 @@ We take the project to be a job-application assignment. A reviewer will judge th
 5. Report request statistics per external API.
 6. Make adding a shop a small, obvious change.
 7. Let callers look up which shops and currencies they can use.
-8. Require a JWT for every endpoint except the one that hands out tokens.
+8. Require a JWT for every endpoint except the two that hand out tokens.
 9. Log a warning when an external API becomes unusually slow.
 10. Publish OpenTelemetry metrics for anyone who wants to collect them.
 11. Provide unit tests and a README good enough for a reviewer to run everything without help.
@@ -276,12 +276,21 @@ If Frankfurter is unavailable and the list isn't in the cache, the answer is `50
 
 ### `POST /api/v1/auth/token` (public)
 
-Takes `{ "username": "...", "password": "..." }` and returns `{ "accessToken": "...", "tokenType": "Bearer", "expiresIn": 3600 }`, or `401` if the login is wrong.
+Takes `{ "username": "...", "password": "..." }` and returns `{ "accessToken": "...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "..." }`, or `401` if the login is wrong.
 
 - This lets a reviewer get a token with one request, including when running in Docker.
 - The demo user, signing key, issuer, audience and lifetime come from settings.
 - Outside Development, the application refuses to start without a configured signing key and user.
 - In Development, the demo user is in `appsettings.Development.json`. If no signing key is configured, a random one is created at startup, so no key is ever committed. Tokens then stop working after a restart, which the README mentions.
+
+### `POST /api/v1/auth/refresh` (public)
+
+Takes `{ "refreshToken": "..." }` and returns the same as the login, or `401`.
+
+- An access token works for 15 minutes and a refresh token for 7 days. Both are settings.
+- Each refresh token works once and is replaced by a new one, which starts a full lifetime again.
+- Sending a used one ends its login, because it may have been stolen. Other logins are not affected.
+- The newest token of each login is kept in memory, only as a hash. There is no database, so users have to log in again after a restart.
 
 ## Calling the sources
 

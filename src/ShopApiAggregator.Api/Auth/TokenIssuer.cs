@@ -9,18 +9,26 @@ namespace ShopApiAggregator.Api.Auth;
 
 /// <summary>Checks logins and creates tokens.</summary>
 /// <param name="settings">The login settings.</param>
-/// <param name="signingKey">The key to sign tokens with.</param>
+/// <param name="signingKey">The key to sign access tokens with.</param>
+/// <param name="refreshTokens">Creates and checks the refresh tokens.</param>
 /// <param name="time">Tells the time.</param>
-internal sealed class TokenIssuer(IOptions<AuthSettings> settings, SigningKeyProvider signingKey, TimeProvider time)
+internal sealed class TokenIssuer(
+    IOptions<AuthSettings> settings,
+    SigningKeyProvider signingKey,
+    RefreshTokenStore refreshTokens,
+    TimeProvider time)
 {
-    /// <summary>Creates a token for a login.</summary>
+    /// <summary>Creates the tokens for a login.</summary>
     /// <param name="request">The login.</param>
-    /// <returns>The token, or <see langword="null"/> if the login is wrong.</returns>
+    /// <returns>The tokens, or <see langword="null"/> if the login is wrong.</returns>
     public TokenResponse? Issue(TokenRequest request) =>
-        IsCorrect(request)
-            ? new TokenResponse(
-                CreateToken(), JwtBearerDefaults.AuthenticationScheme, (int)settings.Value.TokenLifetime.TotalSeconds)
-            : null;
+        IsCorrect(request) ? CreateResponse(refreshTokens.Create()) : null;
+
+    /// <summary>Exchanges a refresh token for new tokens.</summary>
+    /// <param name="request">Contains the refresh token.</param>
+    /// <returns>The tokens, or <see langword="null"/> if the refresh token can't be used.</returns>
+    public TokenResponse? Renew(RefreshRequest request) =>
+        refreshTokens.Replace(request.RefreshToken) is { } newToken ? CreateResponse(newToken) : null;
 
     /// <summary>Compares two texts in a time that doesn't depend on how much of them is equal.</summary>
     /// <param name="given">The text from the user.</param>
@@ -38,9 +46,18 @@ internal sealed class TokenIssuer(IOptions<AuthSettings> settings, SigningKeyPro
     private bool IsCorrect(TokenRequest request) =>
         AreEqual(request.Username, settings.Value.Username) & AreEqual(request.Password, settings.Value.Password);
 
-    /// <summary>Creates a signed token for the user.</summary>
+    /// <summary>Puts a new access token and a refresh token together.</summary>
+    /// <param name="refreshToken">The refresh token.</param>
+    /// <returns>The answer for the user.</returns>
+    private TokenResponse CreateResponse(string refreshToken) => new(
+        CreateAccessToken(),
+        JwtBearerDefaults.AuthenticationScheme,
+        (int)settings.Value.TokenLifetime.TotalSeconds,
+        refreshToken);
+
+    /// <summary>Creates a signed access token for the user.</summary>
     /// <returns>The token.</returns>
-    private string CreateToken()
+    private string CreateAccessToken()
     {
         var now = time.GetUtcNow().UtcDateTime;
 

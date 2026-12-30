@@ -72,13 +72,13 @@ public class AuthTests
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
         var answer = await response.Content.ReadFromJsonAsync<JsonElement>();
         await Assert.That(answer.EnumerateObject().Select(field => field.Name))
-            .IsEquivalentTo(["accessToken", "tokenType", "expiresIn"]);
+            .IsEquivalentTo(["accessToken", "tokenType", "expiresIn", "refreshToken"]);
         await Assert.That(answer.GetProperty("tokenType").GetString()).IsEqualTo("Bearer");
-        await Assert.That(answer.GetProperty("expiresIn").GetInt32()).IsEqualTo(3600);
+        await Assert.That(answer.GetProperty("expiresIn").GetInt32()).IsEqualTo(900);
         var token = answer.GetProperty("accessToken").GetString() ?? string.Empty;
         await CreateClient(factory, token).GetJsonAsync("/api/v1/shops");
         var contents = new JsonWebToken(token);
-        await Assert.That(contents.ValidTo - contents.ValidFrom).IsEqualTo(TimeSpan.FromHours(1));
+        await Assert.That(contents.ValidTo - contents.ValidFrom).IsEqualTo(TimeSpan.FromMinutes(15));
     }
 
     [Test]
@@ -109,6 +109,88 @@ public class AuthTests
         using var response = await PostTokenRequestAsync(factory, body);
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest);
+    }
+
+    [Test]
+    public async Task Refresh_NewestToken_GivesAccessAgain()
+    {
+        await using var factory = new ApiFactory();
+        var login = await LogInAsync(factory);
+
+        using var response = await PostRefreshRequestAsync(factory, GetRefreshToken(login));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        var answer = await response.Content.ReadFromJsonAsync<JsonElement>();
+        await Assert.That(answer.EnumerateObject().Select(field => field.Name))
+            .IsEquivalentTo(["accessToken", "tokenType", "expiresIn", "refreshToken"]);
+        await Assert.That(GetRefreshToken(answer)).IsNotEqualTo(GetRefreshToken(login));
+        await CreateClient(factory, answer.GetProperty("accessToken").GetString() ?? string.Empty)
+            .GetJsonAsync("/api/v1/shops");
+    }
+
+    [Test]
+    public async Task Refresh_UsedToken_ReturnsUnauthorizedAndEndsTheLogin()
+    {
+        await using var factory = new ApiFactory();
+        var used = GetRefreshToken(await LogInAsync(factory));
+        using var refresh = await PostRefreshRequestAsync(factory, used);
+        var newest = GetRefreshToken(await refresh.Content.ReadFromJsonAsync<JsonElement>());
+
+        using var usedAgain = await PostRefreshRequestAsync(factory, used);
+        using var afterwards = await PostRefreshRequestAsync(factory, newest);
+
+        await AssertProblemAsync(usedAgain, HttpStatusCode.Unauthorized);
+        await AssertProblemAsync(afterwards, HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>Many clients send their old access token with every request, also with this one.</summary>
+    [Test]
+    public async Task Refresh_InvalidAccessTokenInHeader_IsIgnored()
+    {
+        await using var factory = new ApiFactory();
+        var token = GetRefreshToken(await LogInAsync(factory));
+
+        using var response = await CreateClient(factory, "abc")
+            .PostAsJsonAsync(ApiFactory.RefreshPath, new { refreshToken = token });
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task Refresh_AccessTokenInsteadOfRefreshToken_ReturnsUnauthorized()
+    {
+        await using var factory = new ApiFactory();
+        var login = await LogInAsync(factory);
+
+        using var response = await PostRefreshRequestAsync(factory, login.GetProperty("accessToken").GetString());
+
+        await AssertProblemAsync(response, HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task Request_RefreshTokenInsteadOfAccessToken_ReturnsUnauthorized()
+    {
+        await using var factory = new ApiFactory();
+        var token = GetRefreshToken(await LogInAsync(factory));
+
+        await CreateClient(factory, token).GetProblemAsync("/api/v1/shops", HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    [Arguments("{}", HttpStatusCode.Unauthorized)]
+    [Arguments("""{"refreshToken":null}""", HttpStatusCode.Unauthorized)]
+    [Arguments("""{"refreshToken":"abc"}""", HttpStatusCode.Unauthorized)]
+    [Arguments("", HttpStatusCode.BadRequest)]
+    [Arguments("{", HttpStatusCode.BadRequest)]
+    [Arguments("""{"refreshToken":1}""", HttpStatusCode.BadRequest)]
+    public async Task Refresh_WrongBody_ReturnsProblem(string body, HttpStatusCode expected)
+    {
+        await using var factory = new ApiFactory();
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        using var response = await factory.CreateClient().PostAsync(ApiFactory.RefreshPath, content);
+
+        await AssertProblemAsync(response, expected);
     }
 
     [Test]
@@ -147,6 +229,7 @@ public class AuthTests
     [Test]
     [Arguments("SigningKey", "too short", "Auth:SigningKey must have at least 32 bytes")]
     [Arguments("TokenLifetime", "00:00:00", "TokenLifetime must be above zero")]
+    [Arguments("RefreshTokenLifetime", "00:00:00", "RefreshTokenLifetime must be above zero")]
     [Arguments("Issuer", "", "The Issuer field is required")]
     [Arguments("Audience", " ", "The Audience field is required")]
     public async Task Start_WrongSetting_Fails(string setting, string value, string problem)
@@ -172,14 +255,17 @@ public class AuthTests
         await Assert.That(scheme.GetProperty("type").GetString()).IsEqualTo("http");
         await Assert.That(scheme.GetProperty("scheme").GetString()).IsEqualTo("bearer");
         var paths = document.GetProperty("paths");
-        foreach (var path in paths.EnumerateObject().Where(path => path.Name != ApiFactory.TokenPath))
+        string[] publicPaths = [ApiFactory.TokenPath, ApiFactory.RefreshPath];
+        foreach (var path in paths.EnumerateObject().Where(path => !publicPaths.Contains(path.Name)))
         {
             var security = path.Value.GetProperty("get").GetProperty("security");
             await Assert.That(security.GetRawText()).Contains("\"Bearer\"");
         }
 
-        var token = paths.GetProperty(ApiFactory.TokenPath).GetProperty("post");
-        await Assert.That(token.TryGetProperty("security", out _)).IsFalse();
+        foreach (var path in publicPaths)
+        {
+            await Assert.That(paths.GetProperty(path).GetProperty("post").TryGetProperty("security", out _)).IsFalse();
+        }
     }
 
     private static ApiFactory CreateFactoryWithKey() => new()
@@ -217,6 +303,19 @@ public class AuthTests
 
         return client;
     }
+
+    private static async Task<JsonElement> LogInAsync(ApiFactory factory)
+    {
+        using var response = await PostTokenRequestAsync(factory, """{"username":"demo","password":"demo"}""");
+
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static string GetRefreshToken(JsonElement answer) =>
+        answer.GetProperty("refreshToken").GetString() ?? string.Empty;
+
+    private static Task<HttpResponseMessage> PostRefreshRequestAsync(ApiFactory factory, string? token) =>
+        factory.CreateClient().PostAsJsonAsync(ApiFactory.RefreshPath, new { refreshToken = token });
 
     private static async Task<HttpResponseMessage> PostTokenRequestAsync(ApiFactory factory, string body)
     {

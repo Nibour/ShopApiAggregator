@@ -3,7 +3,7 @@
 @search = rtx%205070
 
 # Run the login first. In JetBrains editors such as Rider, it keeps the token for all other requests,
-# for one hour or until the application restarts. In other editors, delete the line that starts with ">"
+# for 15 minutes or until the application restarts. In other editors, delete the line that starts with ">"
 # and add a line with the accessToken from the answer: @token = ...
 
 ### Login
@@ -12,7 +12,15 @@ Content-Type: application/json
 
 { "username": "demo", "password": "demo" }
 
-> {% client.global.set("token", response.body.accessToken); %}
+> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
+
+### New tokens without logging in again (each refresh token works once)
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "{{refreshToken}}" }
+
+> {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
 
 # Part 1: these requests call no external API.
 
@@ -32,6 +40,12 @@ POST {{host}}/api/v1/auth/token
 Content-Type: application/json
 
 { "username": "demo", "password": "wrong" }
+
+### Unknown refresh token: 401
+POST {{host}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{ "refreshToken": "unknown" }
 
 ### No token: 401
 GET {{host}}/api/v1/statistics
