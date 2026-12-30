@@ -35,15 +35,16 @@ public class ApplicationRegistrationTests
     }
 
     [Test]
-    [Arguments("Cache:ShopResults", "00:00:00")]
-    [Arguments("Cache:ExchangeRates", "-00:01:00")]
-    [Arguments("Cache:Currencies", "00:00:00")]
-    public async Task AddApplication_LifetimeNotPositive_FailsAtStartupNamingTheSetting(string setting, string value)
+    [Arguments("Cache:ShopResults", "00:00:00", "ShopResults must be above zero")]
+    [Arguments("Cache:ExchangeRates", "-00:01:00", "ExchangeRates must be above zero")]
+    [Arguments("Cache:Currencies", "00:00:00", "Currencies must be above zero")]
+    public async Task AddApplication_LifetimeNotPositive_FailsAtStartupNamingTheSetting(
+        string setting, string value, string problem)
     {
         await using var provider = CreateProvider((setting, value));
         var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
-        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(setting);
+        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(problem);
     }
 
     private static CacheLifetimes ReadLifetimes(params (string Setting, string Value)[] settings)

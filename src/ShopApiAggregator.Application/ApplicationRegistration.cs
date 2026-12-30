@@ -24,15 +24,9 @@ public static class ApplicationRegistration
     /// <summary>Adds the cache lifetimes from the settings.</summary>
     /// <param name="services">The services to add to.</param>
     /// <remarks>They are checked at startup, so that a wrong value is noticed before the first search.</remarks>
-    private static void AddCacheLifetimes(this IServiceCollection services)
-    {
-        const string Section = CacheLifetimes.SectionName;
-
+    private static void AddCacheLifetimes(this IServiceCollection services) =>
         services.AddOptions<CacheLifetimes>()
-            .BindConfiguration(Section)
-            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.ShopResults)}", cache => cache.ShopResults)
-            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.ExchangeRates)}", cache => cache.ExchangeRates)
-            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.Currencies)}", cache => cache.Currencies)
+            .BindConfiguration(CacheLifetimes.SectionName)
+            .ValidateDataAnnotations()
             .ValidateOnStart();
-    }
 }
