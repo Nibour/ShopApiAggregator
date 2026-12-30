@@ -57,9 +57,9 @@ public sealed class OfferSearch(
     /// <remarks>Shops put their best match first but give no score, so their positions are all there is to compare.</remarks>
     private static IEnumerable<Offer> Interleave(IEnumerable<IReadOnlyList<Offer>> offersByShop) =>
         offersByShop
-            .SelectMany(offers => offers.Select((offer, position) => (Offer: offer, Position: position)))
-            .OrderBy(item => item.Position)
-            .Select(item => item.Offer);
+            .SelectMany(offers => offers.Index())
+            .OrderBy(item => item.Index)
+            .Select(item => item.Item);
 
     /// <summary>Adds the price in the chosen currency to an offer.</summary>
     /// <param name="offer">The offer.</param>
