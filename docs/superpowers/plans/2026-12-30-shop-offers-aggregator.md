@@ -13,13 +13,14 @@
 ## Global Constraints
 
 - `CLAUDE.md` applies to all code. Most easily missed: no comments inside member bodies, XML docs on private and internal members too, no `null!`, logging only through `LoggerMessage`, records for data, `CancellationToken` on every async endpoint.
+- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).Validate(…).ValidateOnStart()`, and `IOptions<T>` where they are used. Error messages name the setting, such as `Cache:ShopResults`. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
 - **Never call a shop during development**, except the one approved check in Task 13.
 - Do not open `/home/nikos/Workspace/Other/ApiAggregator`.
 - Warnings fail the build. Only .NET's default compiler and analyzer rules apply: no StyleCop, `.editorconfig` or `.globalconfig`. Follow the usual .NET conventions: 4-space indent, file-scoped namespaces, `using` lines at the top, one type per file.
 - Latest stable packages only, no previews. Packages released with .NET stay on 10.x.
-- Work directly on `main`. **Stop after every task** and wait for the project owner's review before starting the next one.
+- Work directly on `main`. **Stop after every task without committing**, so the project owner can review the changes in the working tree. Commit only after they approve, then start the next task.
 - Tick a task's boxes in this file in the same commit as its work.
 - Commit only the files a task names. `.claude/` stays uncommitted. Commits are authored by Nibour only: no co-author line and no mention of Claude or AI in the message.
 - Run this first in every shell, because the system `dotnet` has no .NET 10 SDK: `export DOTNET_ROOT=~/.dotnet PATH=~/.dotnet:$PATH`
@@ -59,7 +60,7 @@ src/ShopApiAggregator.Application/
 src/ShopApiAggregator.Infrastructure/
   Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler,
                  RequestLimitReachedException, StatisticsHandler, SourceHttpClientRegistration
-  Sources/       CachedSourceGateway, CachedValue, SourcePause, SourcePausedException, CacheSettings,
+  Sources/       CachedSourceGateway, CachedValue, SourcePause, SourcePausedException, CacheSizeSettings,
                  CacheClock, SourceMetrics, SourceOutcome
   Shops/         ShopSettings, ShopKind, ShopRegistration, ProductReader, Shopify/, WooCommerce/
   ExchangeRates/ ExchangeRateSettings, Frankfurter/
@@ -193,7 +194,7 @@ public sealed record AnomalyRule(double PercentAbove, int MinimumRequests) { pub
 
 **Files:**
 - Create: everything under `src/ShopApiAggregator.Application/` from File Structure
-- Test: `tests/ShopApiAggregator.Application.Tests/Offers/{OfferSearchTests,SearchTextTests}.cs`, `tests/ShopApiAggregator.Application.Tests/Currencies/CurrencyCatalogTests.cs`
+- Test: `tests/ShopApiAggregator.Application.Tests/Offers/{OfferSearchTests,SearchTextTests}.cs`, `tests/ShopApiAggregator.Application.Tests/Currencies/CurrencyCatalogTests.cs`, `tests/ShopApiAggregator.Application.Tests/ApplicationRegistrationTests.cs`
 
 **Interfaces:**
 - Consumes: Task 2 and 3 types.
@@ -226,7 +227,12 @@ public interface IStatisticsStore
   PerformanceWindow ReadWindow(string api);
 }
 
-public sealed record CacheLifetimes(TimeSpan ShopResults, TimeSpan ExchangeRates, TimeSpan Currencies);
+public sealed record CacheLifetimes        // section "Cache", registered by AddApplication
+{
+  public TimeSpan ShopResults { get; init; }     // 10 min
+  public TimeSpan ExchangeRates { get; init; }   // 6 h
+  public TimeSpan Currencies { get; init; }      // 6 h
+}
 public enum OfferSort { Relevance, Price, Name }
 public sealed record OfferQuery(string Search, string? Shop, string? Category, string Currency, decimal? MinPrice, decimal? MaxPrice, bool? InStock, OfferSort SortBy, bool Descending);
 
@@ -242,35 +248,38 @@ public static IServiceCollection AddApplication(this IServiceCollection services
 
 Gateway keys: `offers:{normalised search}`, `rates`, `currencies`. The normalised text is also what the shop is asked for.
 
-- [ ] **Step 1: Write the failing tests.** Substitute the connectors and the rate source, and use a small gateway fake that runs `fetch` and returns `null` when it throws.
+- [x] **Step 1: Write the failing tests.** Substitute the connectors and the rate source, and use a small gateway fake that runs `fetch` and returns `null` when it throws.
 
 | Test | Assertion |
 |---|---|
 | `Normalise_ExtraSpacesAndCase_ReturnsSameText` | `" RTX   5070 "` gives `"rtx 5070"` |
 | `SearchAsync_SeveralShops_StartsAllAtOnce` | Each connector and the rates wait on a `TaskCompletionSource`; all have been called before any is released |
+| `SearchAsync_AnyShop_IsAskedThroughTheGatewayWithNormalisedText` | The shop is asked for `rtx 5070`; the gateway gets the keys and lifetimes above |
 | `SearchAsync_ShopFails_ReturnsOtherOffers` | Only the working shop's offers are returned |
-| `SearchAsync_RatesUnavailable_LeavesConvertedPriceEmpty` | `ConvertedPrice` is `null` for INR to EUR, and `100` for an INR offer when INR is chosen |
+| `SearchAsync_RatesUnavailable_ConvertsOnlyTheSameCurrency` | `ConvertedPrice` is `null` for INR to EUR, and equals the price when INR is chosen |
 | `SearchAsync_ShopGiven_CallsOnlyThatShop` | `"elitehubs"` finds EliteHubs; the other connectors get no call |
 | `SearchAsync_CategoryGiven_MatchesPartOfText` | `"graphic"` keeps "Graphic Card", "Graphic Cards" and "Nvidia GeForce Graphics Card", and drops "Ready To Ship Gaming" |
 | `SearchAsync_PriceRange_IsInclusiveInChosenCurrency` | Offers exactly at both limits stay; an offer with no converted price is dropped |
+| `SearchAsync_OnePriceLimit_DropsUnconvertedOffers` | With only a lowest or only a highest price, an offer with no converted price is still dropped |
 | `SearchAsync_InStockGiven_KeepsMatching` | `true` and `false` each keep only their own |
 | `SearchAsync_Relevance_InterleavesShops` | Shops `A1 A2 A3` and `B1` give `A1 B1 A2 A3`; `Descending` changes nothing |
 | `SearchAsync_SortByPrice_PutsMissingPricesLast` | Holds for ascending and descending |
 | `SearchAsync_SortByName_IgnoresCase` | `alpha, Beta, gamma`, and reversed when descending |
 | `SearchAsync_CallerLeaves_ThrowsOperationCanceled` | Cancelling the token cancels the search |
+| `AddApplication_…` | Cache times come from the settings; without settings the defaults apply; zero or negative times stop the startup, naming the setting |
 | `IsAcceptedAsync_…` | `EUR` is accepted without asking the source; a listed code is accepted; an unlisted one is not; with no list, `ABC` is accepted and `AB1` is not |
 
-- [ ] **Step 2: Run** `dotnet test --project tests/ShopApiAggregator.Application.Tests`. Expected: build error.
-- [ ] **Step 3: Implement.** Start the rates and all connectors before awaiting any of them. Keep filtering and sorting in private methods of `OfferSearch`. Use `ExchangeRates.None` when the gateway returns `null`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add offer search with filtering, sorting and currencies`
+- [x] **Step 2: Run** `dotnet test --project tests/ShopApiAggregator.Application.Tests`. Expected: build error.
+- [x] **Step 3: Implement.** Start the rates and all connectors before awaiting any of them. Keep filtering and sorting in private methods of `OfferSearch`. Use `ExchangeRates.None` when the gateway returns `null`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add offer search with filtering, sorting and currencies`
 
 ---
 
 ### Task 5: Statistics store and the HTTP pipeline
 
 **Files:**
-- Create: everything under `src/ShopApiAggregator.Infrastructure/Http/`, and `Statistics/{StatisticsSettings,InMemoryStatisticsStore}.cs`
+- Create: everything under `src/ShopApiAggregator.Infrastructure/Http/`, and `Statistics/{StatisticsSettings,AnomalySettings,InMemoryStatisticsStore}.cs`. The store needs the anomaly window, so `AnomalySettings` is created here with all four of its values
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/FakeHttpHandler.cs`, `Statistics/InMemoryStatisticsStoreTests.cs`, `Http/{RequestLimiterTests,SourceHttpClientTests}.cs`
 
 **Interfaces:**
@@ -335,11 +344,8 @@ internal static IHttpClientBuilder AddSourceHttpClient(this IServiceCollection s
 - Produces:
 
 ```csharp
-public sealed record CacheSettings   // section "Cache"
+public sealed record CacheSizeSettings   // section "Cache", next to CacheLifetimes from Task 4
 {
-  public TimeSpan ShopResults { get; init; }     // 10 min
-  public TimeSpan ExchangeRates { get; init; }   // 6 h
-  public TimeSpan Currencies { get; init; }      // 6 h
   public long SizeLimitBytes { get; init; }      // 52428800
 }
 internal enum SourceOutcome { Fetched, Cached, Unavailable }
@@ -445,6 +451,7 @@ WooCommerce, address `https://kryptronix.in/`:
   - One `JsonSerializerContext` per kind, with `JsonSerializerDefaults.Web`, `RespectNullableAnnotations` and `RespectRequiredConstructorParameters`, so missing fields are errors.
   - Products are read as `JsonElement` and converted one at a time by the shared `ProductReader`, which skips and logs unreadable products and those with a price of zero or less.
   - Connectors are singletons that take a new client from `IHttpClientFactory` for every search.
+  - The shops are read directly from the configuration, not through options: each shop needs its own HTTP client, which must be registered before options can be read.
   - `AddShops` checks the settings at registration and throws `InvalidOperationException` naming the shop and the problem.
 - [ ] **Step 5: Run the tests.** Expected: PASS.
 - [ ] **Step 6: Commit** `Add Shopify and WooCommerce connectors`
@@ -474,7 +481,7 @@ WooCommerce, address `https://kryptronix.in/`:
   - `GetCurrenciesAsync_MixedTypes_ReturnsOnlyCurrencies`: only NZD.
   - `AddInfrastructure_AppSettings_RegistersAllSources`: with the real `appsettings.json`, there are three connectors, and the store lists `Computer Lounge`, `EliteHubs`, `Kryptronix` and `Frankfurter`.
 - [ ] **Step 2: Run the Infrastructure tests.** Expected: FAIL.
-- [ ] **Step 3: Implement,** and add the settings:
+- [ ] **Step 3: Implement.** Add the `ExchangeRates` section, and check that `appsettings.json` now has all of these:
 
 ```json
 "Shops": [
@@ -489,7 +496,7 @@ WooCommerce, address `https://kryptronix.in/`:
 "Anomalies": { "Interval": "00:01:00", "Window": "00:05:00", "PercentAbove": 50, "MinimumRequests": 3 }
 ```
 
-  The settings records use the same values as defaults. Validate at startup that times, counts and the size limit are positive, that `AttemptTimeout` is not above `TotalTimeout`, and that `FastBelowMs` is not above `SlowAboveMs`.
+  Every section except `Shops` uses the options pattern from Global Constraints, with these values as defaults. Validate at startup that times, counts and the size limit are positive, that `AttemptTimeout` is not above `TotalTimeout`, and that `FastBelowMs` is not above `SlowAboveMs`.
 - [ ] **Step 4: Run the tests.** Expected: PASS.
 - [ ] **Step 5: Commit** `Add exchange rates from Frankfurter and register all sources`
 
@@ -498,12 +505,12 @@ WooCommerce, address `https://kryptronix.in/`:
 ### Task 9: Anomaly check
 
 **Files:**
-- Create: `src/ShopApiAggregator.Infrastructure/Statistics/{AnomalySettings,AnomalyMonitor,AnomalyService}.cs`
+- Create: `src/ShopApiAggregator.Infrastructure/Statistics/{AnomalyMonitor,AnomalyService}.cs`
 - Modify: `src/ShopApiAggregator.Infrastructure/InfrastructureRegistration.cs`
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/Statistics/{AnomalyMonitorTests,AnomalyServiceTests}.cs`
 
 **Interfaces:**
-- Consumes: `IStatisticsStore`, `AnomalyRule`.
+- Consumes: `IStatisticsStore`, `AnomalyRule`, `AnomalySettings` from Task 5.
 - Produces: `internal sealed partial class AnomalyMonitor { public void Check(); }` and `internal sealed partial class AnomalyService : BackgroundService`.
 
 - [ ] **Step 1: Write the failing tests** with a substituted store, `FakeLogger` and `FakeTimeProvider`:

@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\ShopApiAggregator.Domain\ShopApiAggregator.Domain.csproj"/>
     </ItemGroup>
 
