@@ -70,7 +70,8 @@ src/ShopApiAggregator.Infrastructure/
                  StatisticsRegistration, AnomalyMonitor, AnomalyService
   InfrastructureRegistration
 src/ShopApiAggregator.Api/
-  Offers/  Shops/  Currencies/  Statistics/  Auth/  Telemetry/  Program.cs
+  Offers/  Shops/  Currencies/  Statistics/  Auth/  Telemetry/
+  Program.cs  ConfigureServices.cs  ConfigureApp.cs
 tests/
   Directory.Build.props
   ShopApiAggregator.{Domain,Application,Infrastructure,Api}.Tests/
@@ -681,3 +682,5 @@ The checks of single settings are now attributes on the settings classes. `[Posi
 In Development, [Scalar](https://scalar.com) (`Scalar.AspNetCore` 3.6.0) shows the API at `/scalar`. Its AI chat, MCP integration, telemetry, developer toolbar and link to its web client are switched off, so the page sends nothing to Scalar.
 
 `POST /api/v1/auth/refresh` exchanges a refresh token for new tokens. `RefreshTokenStore` creates the refresh tokens and replaces them, and the design describes the rules. `Auth:TokenLifetime` is now 15 minutes, and `Auth:RefreshTokenLifetime` is 7 days.
+
+`Program.cs` now only starts the application and sets the order of the middleware. `ConfigureServices.AddApiServices` registers the services, and `ConfigureApp` maps the endpoints and the Scalar page, which the tasks above still place in `Program.cs`.
