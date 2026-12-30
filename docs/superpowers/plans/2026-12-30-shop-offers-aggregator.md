@@ -132,25 +132,26 @@ public sealed record Offer(string Shop, string Name, string Category, decimal Pr
 public sealed record PricedOffer(Offer Offer, decimal? ConvertedPrice, string ConvertedCurrency);
 public sealed record Currency(string Code, string Name);
 
-public sealed record ExchangeRates(IReadOnlyDictionary<string, decimal> PerEuro)
+public sealed record ExchangeRates(IReadOnlyDictionary<string, decimal> Rates)   // against any shared base currency
 {
   public static ExchangeRates None { get; }                          // no rates at all
   public decimal? Convert(decimal amount, string from, string to);   // null when a rate is missing
 }
 ```
 
-Currency codes are upper case everywhere inside the application.
+`ExchangeRates` ignores the case of currency codes. So that answers always show them in upper case, codes are converted with `ToUpperInvariant` where they enter the application: from the user (Task 10), the shop settings and WooCommerce (Task 7), and Frankfurter (Task 8).
 
 - [x] **Step 1: Write the failing tests** with rates `EUR 1`, `INR 99.73`, `NZD 1.9851`, `USD 1.0675`:
 
 | Test | Assertion |
 |---|---|
-| `Convert_ShopCurrencyToEuro_DividesByRate` | `Convert(3199m, "NZD", "EUR")` is `1611.51m` |
-| `Convert_EuroToOther_MultipliesByRate` | `Convert(100m, "EUR", "USD")` is `106.75m` |
-| `Convert_TwoOtherCurrencies_GoesThroughEuro` | `Convert(107618m, "INR", "USD")` is `1151.93m` |
+| `Convert_ToBaseCurrency_DividesByRate` | `Convert(3199m, "NZD", "EUR")` is `1611.51m` |
+| `Convert_FromBaseCurrency_MultipliesByRate` | `Convert(100m, "EUR", "USD")` is `106.75m` |
+| `Convert_TwoOtherCurrencies_GoesThroughBaseCurrency` | `Convert(107618m, "INR", "USD")` is `1151.93m` |
 | `Convert_SmallAmount_RoundsOnlyTheResult` | `Convert(1m, "NZD", "INR")` is `50.24m`; rounding the euro step too would give `49.87m` |
 | `Convert_HalfCent_RoundsUp` | `0.125m` at a rate of 1 is `0.13m` |
 | `Convert_SameCurrency_ReturnsAmountUnchanged` | `Convert(10.005m, "INR", "INR")` is `10.005m`, also on `None` |
+| `Convert_LowerCaseCode_FindsRate`, `Convert_LowerCaseRates_FindsRate`, `Convert_SameCurrencyInDifferentCase_ReturnsAmountUnchanged` | Case makes no difference in the codes asked for, in the rates, or when both currencies are the same |
 | `Convert_RateMissing_ReturnsNull` | `Convert(1m, "INR", "XXX")`, `Convert(1m, "XXX", "INR")` and `None.Convert(1m, "INR", "EUR")` are `null` |
 
 - [x] **Step 2: Run** `dotnet test --project tests/ShopApiAggregator.Domain.Tests`. Expected: build error, the types don't exist.
@@ -433,6 +434,7 @@ WooCommerce, address `https://kryptronix.in/`:
 |---|---|
 | `SearchAsync_Products_ReturnsOffers` | Shopify: price `114837.00`, `INR`, in stock, URL `https://elitehubs.com/products/asus-prime-geforce-rtx-5070`. WooCommerce: name `Zotac RTX 5070 Solid – 12GB`, price `74990.00`, category `Graphic Cards`, not in stock; the second product costs `500` `JPY` with an empty category |
 | **`SearchAsync_BrokenOrUnpricedProducts_SkipsAndLogsThem`** | Only the good products are returned, with one warning for each skipped one |
+| `SearchAsync_LowerCaseCurrency_ReturnsUpperCase` | `inr` in the shop settings (Shopify) or in the answer (WooCommerce) gives `INR` |
 | `SearchAsync_NoProducts_ReturnsEmptyList` | |
 | `SearchAsync_UnexpectedJson_Throws` | `{}` for Shopify, `{"code":"error"}` for WooCommerce |
 | `SearchAsync_SpecialCharacters_AreEncoded` | Searching `rtx 5070 & ü+` sends it as `rtx%205070%20%26%20%C3%BC%2B`, in `q` and in `search` |
@@ -467,7 +469,7 @@ WooCommerce, address `https://kryptronix.in/`:
 [{"iso_code":"NZD","name":"New Zealand Dollar","type":"currency"},{"iso_code":"BTC","name":"Bitcoin","type":"crypto"},{"iso_code":"XAU","name":"Gold","type":"metal"}]
 ```
 
-  - `GetRatesAsync_Rates_ReturnsThemPerEuro`: INR is `99.73`; a rate of zero or less is left out; EUR is `1` even if the answer doesn't list it.
+  - `GetRatesAsync_Rates_ReturnsThemAgainstEuro`: INR is `99.73`; a rate of zero or less is left out; EUR is `1` even if the answer doesn't list it.
   - `GetRatesAsync_EmptyList_Throws`, so a useless answer isn't cached for 6 hours.
   - `GetCurrenciesAsync_MixedTypes_ReturnsOnlyCurrencies`: only NZD.
   - `AddInfrastructure_AppSettings_RegistersAllSources`: with the real `appsettings.json`, there are three connectors, and the store lists `Computer Lounge`, `EliteHubs`, `Kryptronix` and `Frankfurter`.
@@ -536,7 +538,7 @@ WooCommerce, address `https://kryptronix.in/`:
 | Test | Assertion |
 |---|---|
 | `Search_AllSourcesWork_ReturnsOffersFromEveryShop` | `200`, offers from three shops, `convertedCurrency` is `EUR`, and `offers` is the only top-level field |
-| `Search_CurrencyGiven_ConvertsPrices` | `currency=inr`: an INR offer's `convertedPrice` equals its `price` |
+| `Search_CurrencyGiven_ConvertsPrices` | `currency=inr`: an INR offer's `convertedPrice` equals its `price`, and `convertedCurrency` is `INR` |
 | `Search_OneShopDown_ReturnsOtherOffers` | One host answers `503`; repeat with **`200` and HTML** |
 | `Search_AllShopsDown_ReturnsEmptyList` | `200` and `{"offers":[]}` |
 | `Search_InvalidInput_ReturnsProblemDetails` | `400` and `application/problem+json` for: no `search`, `search=a`, 101 characters, `shop=nope` (lists the shops), `sortBy=nope` and `sortOrder=nope` (list the values), `minPrice=-1`, `minPrice=5&maxPrice=1`, `currency=ZZZ` (mentions `/api/v1/currencies`), **`minPrice=abc`, `inStock=maybe`** |

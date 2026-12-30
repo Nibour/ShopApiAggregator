@@ -1,26 +1,31 @@
 namespace ShopApiAggregator.Domain.Currencies;
 
 /// <summary>Exchange rates, used to compare prices in different currencies.</summary>
-/// <param name="PerEuro">How much one euro is worth in each currency, by upper-case currency code.</param>
-public sealed record ExchangeRates(IReadOnlyDictionary<string, decimal> PerEuro)
+/// <remarks>Currency codes are matched without regard to case.</remarks>
+/// <param name="Rates">How much one unit of a shared base currency is worth in each currency, by currency code.</param>
+public sealed record ExchangeRates(IReadOnlyDictionary<string, decimal> Rates)
 {
+    /// <summary>Gets how much one unit of a shared base currency is worth in each currency, by currency code.</summary>
+    public IReadOnlyDictionary<string, decimal> Rates { get; } =
+        new Dictionary<string, decimal>(Rates, StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Gets an instance without any rates, for when none are available.</summary>
     public static ExchangeRates None { get; } = new(new Dictionary<string, decimal>());
 
     /// <summary>Converts an amount to another currency, rounded to two decimals.</summary>
     /// <param name="amount">The amount to convert.</param>
-    /// <param name="from">The upper-case code of the currency the amount is in.</param>
-    /// <param name="to">The upper-case code of the currency to convert to.</param>
+    /// <param name="from">The code of the currency the amount is in.</param>
+    /// <param name="to">The code of the currency to convert to.</param>
     /// <returns>The converted amount, or <see langword="null"/> if a rate is missing.</returns>
     /// <remarks>An amount already in the requested currency needs no rate and is returned unchanged.</remarks>
     public decimal? Convert(decimal amount, string from, string to)
     {
-        if (from == to)
+        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase))
         {
             return amount;
         }
 
-        if (!PerEuro.TryGetValue(from, out var fromRate) || !PerEuro.TryGetValue(to, out var toRate))
+        if (!Rates.TryGetValue(from, out var fromRate) || !Rates.TryGetValue(to, out var toRate))
         {
             return null;
         }
