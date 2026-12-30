@@ -20,6 +20,7 @@
 - Warnings fail the build. Only .NET's default compiler and analyzer rules apply: no StyleCop, `.editorconfig` or `.globalconfig`. Follow the usual .NET conventions: 4-space indent, file-scoped namespaces, `using` lines at the top, one type per file.
 - Latest stable packages only, no previews. Packages released with .NET stay on 10.x.
 - Work directly on `main`. **Stop after every task** and wait for the project owner's review before starting the next one.
+- Tick a task's boxes in this file in the same commit as its work.
 - Commit only the files a task names. `.claude/` stays uncommitted. Commits are authored by Nibour only: no co-author line and no mention of Claude or AI in the message.
 - Run this first in every shell, because the system `dotnet` has no .NET 10 SDK: `export DOTNET_ROOT=~/.dotnet PATH=~/.dotnet:$PATH`
 
@@ -86,7 +87,7 @@ tests/
 
 This task only restructures, so it has no tests of its own.
 
-- [ ] **Step 1: Add the shared build settings.**
+- [x] **Step 1: Add the shared build settings.**
   - `Directory.Build.props`: `net10.0`, `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`, `InternalsVisibleTo` for `$(MSBuildProjectName).Tests`, and `GenerateDocumentationFile`, which makes the compiler report public members without XML docs.
   - `tests/Directory.Build.props`: imports the one above, then `OutputType` = `Exe`, `IsPublishable` = `false`, `GenerateDocumentationFile` = `false`, and TUnit, NSubstitute and NSubstitute.Analyzers.CSharp for every test project.
   - `Directory.Packages.props`, with central package management:
@@ -102,17 +103,17 @@ This task only restructures, so it has no tests of its own.
 | TUnit | 1.96.0 |
 | NSubstitute, NSubstitute.Analyzers.CSharp | 6.2.0, 1.0.17 |
 
-- [ ] **Step 2: Restructure.** Move the project and create the others. References: Application → Domain, Infrastructure → Application, Api → Application and Infrastructure. Each test project is created, references the project it tests and joins the `.slnx` in the task with its first test (2, 4, 5 and 10), because a test project without tests fails with "zero tests ran".
+- [x] **Step 2: Restructure.** Move the project and create the others. References: Application → Domain, Infrastructure → Application, Api → Application and Infrastructure. Each test project is created, references the project it tests and joins the `.slnx` in the task with its first test (2, 4, 5 and 10), because a test project without tests fails with "zero tests ran".
 
-- [ ] **Step 3: Update `global.json`.** Keep the owner's uncommitted change (`10.0.400`, `latestFeature`) and add the test runner setting from Global Constraints.
+- [x] **Step 3: Update `global.json`.** Keep the owner's uncommitted change (`10.0.400`, `latestFeature`) and add the test runner setting from Global Constraints.
 
-- [ ] **Step 4: Remove the weather sample from `Program.cs`,** leaving the OpenAPI setup and `app.Run()`.
+- [x] **Step 4: Remove the weather sample from `Program.cs`,** leaving the OpenAPI setup and `app.Run()`.
 
-- [ ] **Step 5: Update Docker.** The `Dockerfile` copies `global.json`, both `Directory.*.props` files and the four `src` `.csproj` files before `dotnet restore src/ShopApiAggregator.Api/ShopApiAggregator.Api.csproj`, and starts `ShopApiAggregator.Api.dll`. `compose.yaml` points to the new path.
+- [x] **Step 5: Update Docker.** The `Dockerfile` copies `global.json`, both `Directory.*.props` files and the four `src` `.csproj` files before `dotnet restore src/ShopApiAggregator.Api/ShopApiAggregator.Api.csproj`, and starts `ShopApiAggregator.Api.dll`. `compose.yaml` points to the new path.
 
-- [ ] **Step 6: Verify.** `dotnet build ShopApiAggregator.slnx` gives 0 warnings, `docker compose build` succeeds, and the app starts with `dotnet run --project src/ShopApiAggregator.Api` and serves `/openapi/v1.json`.
+- [x] **Step 6: Verify.** `dotnet build ShopApiAggregator.slnx` gives 0 warnings, `docker compose build` succeeds, and the app starts with `dotnet run --project src/ShopApiAggregator.Api` and serves `/openapi/v1.json`.
 
-- [ ] **Step 7: Commit** `Split the solution into four projects`
+- [x] **Step 7: Commit** `Split the solution into four projects`
 
 ---
 
