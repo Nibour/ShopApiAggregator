@@ -14,6 +14,7 @@
 
 - `CLAUDE.md` applies to all code. Most easily missed: no comments inside member bodies, XML docs on private and internal members too, no `null!`, logging only through `LoggerMessage`, records for data, `CancellationToken` on every async endpoint.
 - **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).Validate(…).ValidateOnStart()`, and `IOptions<T>` where they are used. Error messages name the setting, such as `Cache:ShopResults`. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
+- **All log messages live in one file,** `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`: a `private const string` for the text and a `LoggerMessage` extension method on `ILogger`. Code calls `logger.LogSourceFailed(…)`, so classes that log don't need to be `partial`. Each task adds the messages it uses.
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
 - **Never call a shop during development**, except the one approved check in Task 13.
@@ -59,10 +60,11 @@ src/ShopApiAggregator.Application/
   ApplicationRegistration
 src/ShopApiAggregator.Infrastructure/
   SettingsValidation
+  Logging/       LogTemplates
   Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler, SourceName,
                  RequestLimitReachedException, StatisticsHandler, SourceHttpClientRegistration
   Sources/       CachedSourceGateway, CachedValue, SourcePause, SourcePausedException, CacheSizeSettings,
-                 CacheClock, SourceMetrics, SourceOutcome
+                 CacheClock, SourceMetrics, SourceOutcome, SourceGatewayRegistration
   Shops/         ShopSettings, ShopKind, ShopRegistration, ProductReader, Shopify/, WooCommerce/
   ExchangeRates/ ExchangeRateSettings, Frankfurter/
   Statistics/    StatisticsSettings, AnomalySettings, RunningAverage, ApiRecorder, InMemoryStatisticsStore,
@@ -347,8 +349,8 @@ internal static OptionsBuilder<T> ValidatePositive<T, TValue>(this OptionsBuilde
 ### Task 6: Cache, pause and source metric
 
 **Files:**
-- Create: everything under `src/ShopApiAggregator.Infrastructure/Sources/`
-- Test: `tests/ShopApiAggregator.Infrastructure.Tests/Sources/{CachedSourceGatewayTests,SourcePauseTests}.cs`
+- Create: everything under `src/ShopApiAggregator.Infrastructure/Sources/`, and `Logging/LogTemplates.cs`
+- Test: `tests/ShopApiAggregator.Infrastructure.Tests/Sources/{CachedSourceGatewayTests,SourcePauseTests,PassThroughCache,ITestApi}.cs`
 
 **Interfaces:**
 - Consumes: `ISourceGateway`, `HttpSettings`, `RequestLimitReachedException`.
@@ -364,15 +366,15 @@ public sealed class SourceMetrics            // meter "Nibour.ShopApiAggregator.
 {
   public const string MeterName = "Nibour.ShopApiAggregator.Sources";
 }
-internal sealed class SourcePause { public bool IsPaused(string source); public void Pause(string source, RetryConditionHeaderValue? retryAfter); }
-internal static IServiceCollection AddSourceGateway(this IServiceCollection services, IConfiguration configuration);
+internal sealed class SourcePause { public bool IsPaused(string source); public TimeSpan Pause(string source, RetryConditionHeaderValue? retryAfter); }   // returns the length, for the log
+internal static IServiceCollection AddSourceGateway(this IServiceCollection services);
 ```
 
-- [ ] **Step 1: Write the failing tests** with the real `HybridCache`, a `FakeTimeProvider` and `MetricCollector<long>`:
+- [x] **Step 1: Write the failing tests** with the real `HybridCache`, a `FakeTimeProvider` and `MetricCollector<long>`:
 
 | Test | Assertion |
 |---|---|
-| `Pause_…` | No header: paused at 59 s, free at 60 s. `300`: 5 minutes. `7200`: capped at 1 hour. A date 2 minutes ahead: 2 minutes. **`0` and a past date: 1 minute.** Another source is not paused |
+| `Pause_…` | No header: paused at 59 s, free at 60 s. `300`: 5 minutes. `7200`: capped at 1 hour. A date 2 minutes ahead: 2 minutes. **`0` and a past date: 1 minute.** Another source is not paused, and a shorter pause never cuts a longer one short |
 | `GetAsync_SecondCall_UsesCache` | One fetch; outcomes `fetched`, then `cached` |
 | `GetAsync_LifetimePassed_FetchesAgain` | One fetch at 9 minutes, two at 11 |
 | `GetAsync_SameKeyAtOnce_FetchesOnce` | 20 parallel calls, 1 fetch |
@@ -383,24 +385,28 @@ internal static IServiceCollection AddSourceGateway(this IServiceCollection serv
 | **`GetAsync_HtmlInsteadOfJson_ReturnsNullAndPauses`** | A call through a small Refit interface in the test, answered with `200` and `<html>` |
 | `GetAsync_LimitReached_ReturnsNullWithoutPause` | `null`, and the source is not paused |
 | `GetAsync_OneOfTwoCallersLeaves_OtherStillGetsResult` | The first gets `OperationCanceledException`, the second the value, with no pause |
+| `GetAsync_FetchCancelledByCaller_DoesNotPause`, `GetAsync_OnlyCallerLeaves_CancelsTheFetch` | When nobody waits any more, the fetch is cancelled, with no pause, warning or result |
+| `GetAsync_SharedFetchFails_PausesOnce` | 5 parallel calls that fail together log one warning |
+| `GetAsync_RealData_IsCached` | Offers, currencies and rates come back from the cache as the same instance |
 | `GetAsync_ManyKeys_StaysWithinSizeLimit` | With a 20,000-byte limit and 200 values of 1,000 characters, `MemoryCache` keeps fewer than 25 entries |
 
-- [ ] **Step 2: Run the Infrastructure tests.** Expected: build error.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2: Run the Infrastructure tests.** Expected: build error.
+- [x] **Step 3: Implement.**
   - The pause check, the fetch and the call to `Pause` all happen inside the `HybridCache` factory, so shared calls fail and pause once.
   - The factory throws `SourcePausedException` when paused. Outside it, every failure becomes `null`, except cancellation by this caller.
   - Refit may wrap exceptions, so look for `RequestLimitReachedException` and `ApiException` through `InnerException` too.
   - Cached type: `[ImmutableObject(true)] internal sealed record CachedValue<T>(T Value)`. Cache key: `{source}:{key}`.
   - Counter `nibour.offers.source_results`, unit `{result}`, description `How each source's data was obtained`, tags `nibour.source.name` and `nibour.source.result` (`fetched`, `cached`, `unavailable`).
   - Log one warning when a source fails, with its name and the length of the pause.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add the source gateway with cache, pause and metric`
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add the source gateway with cache, pause and metric`
 
 ---
 
 ### Task 7: Shop connectors
 
 **Files:**
+- Modify: `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`
 - Create: everything under `src/ShopApiAggregator.Infrastructure/Shops/`: `Shopify/{IShopifyApi,ShopifyJson,ShopifyProduct,ShopifyConnector}.cs` and the response records, and the same for `WooCommerce/`
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/Shops/{ShopifyConnectorTests,WooCommerceConnectorTests,ShopRegistrationTests}.cs`
 
@@ -517,12 +523,12 @@ WooCommerce, address `https://kryptronix.in/`:
 
 **Files:**
 - Create: `src/ShopApiAggregator.Infrastructure/Statistics/{AnomalyMonitor,AnomalyService}.cs`
-- Modify: `src/ShopApiAggregator.Infrastructure/InfrastructureRegistration.cs`
+- Modify: `src/ShopApiAggregator.Infrastructure/{InfrastructureRegistration,Logging/LogTemplates}.cs`
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/Statistics/{AnomalyMonitorTests,AnomalyServiceTests}.cs`
 
 **Interfaces:**
 - Consumes: `IStatisticsStore`, `AnomalyRule`, `AnomalySettings` from Task 5.
-- Produces: `internal sealed partial class AnomalyMonitor { public void Check(); }` and `internal sealed partial class AnomalyService : BackgroundService`.
+- Produces: `internal sealed class AnomalyMonitor { public void Check(); }` and `internal sealed class AnomalyService : BackgroundService`.
 
 - [ ] **Step 1: Write the failing tests** with a substituted store, `FakeLogger` and `FakeTimeProvider`:
   - `Check_AnomalyStarts_LogsWarningOnce`: two checks give one `Warning` containing the source, both averages and the number of recent requests.

@@ -1,0 +1,359 @@
+using System.Diagnostics.Metrics;
+using System.Net;
+using System.Text;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.Metrics.Testing;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Testing;
+using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
+using Refit;
+using ShopApiAggregator.Application.Sources;
+using ShopApiAggregator.Domain.Currencies;
+using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Http;
+using ShopApiAggregator.Infrastructure.Sources;
+
+namespace ShopApiAggregator.Infrastructure.Tests.Sources;
+
+public class CachedSourceGatewayTests : IAsyncDisposable
+{
+    private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
+    private readonly ServiceProvider _provider;
+    private readonly ISourceGateway _gateway;
+    private readonly MetricCollector<long> _results;
+    private int _fetches;
+
+    public CachedSourceGatewayTests()
+    {
+        _provider = CreateProvider();
+        _gateway = _provider.GetRequiredService<ISourceGateway>();
+        _results = new MetricCollector<long>(
+            _provider.GetRequiredService<IMeterFactory>(), SourceMetrics.MeterName, "nibour.offers.source_results");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _results.Dispose();
+        await _provider.DisposeAsync();
+    }
+
+    [Test]
+    public async Task GetAsync_SecondCall_UsesCache()
+    {
+        var first = await GetAsync("key", "value");
+        var second = await GetAsync("key", "other value");
+
+        await Assert.That(first).IsEqualTo("value");
+        await Assert.That(second).IsEqualTo("value");
+        await Assert.That(_fetches).IsEqualTo(1);
+        await AssertResultsAsync("fetched", "cached");
+    }
+
+    [Test]
+    public async Task GetAsync_OtherSourceOrKey_IsFetchedSeparately()
+    {
+        await GetAsync("key", "value");
+
+        await Assert.That(await GetAsync("other key", "second")).IsEqualTo("second");
+        await Assert.That(await GetAsync("key", "third", source: "Other")).IsEqualTo("third");
+    }
+
+    [Test]
+    public async Task GetAsync_LifetimePassed_FetchesAgain()
+    {
+        await GetAsync("key", "value");
+
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        await GetAsync("key", "value");
+        await Assert.That(_fetches).IsEqualTo(1);
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        await GetAsync("key", "value");
+        await Assert.That(_fetches).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task GetAsync_RealData_IsCached()
+    {
+        IReadOnlyList<Offer> offers =
+            [new("Shop", "RTX 5070", "Graphic Card", 107618m, "INR", true, new Uri("https://shop.test/rtx"))];
+        IReadOnlyList<Currency> currencies = [new("NZD", "New Zealand Dollar")];
+        var rates = new ExchangeRates(new Dictionary<string, decimal> { ["EUR"] = 1m, ["INR"] = 99.73m });
+
+        await Assert.That(await GetTwiceAsync("offers", offers)).IsSameReferenceAs(offers);
+        await Assert.That(await GetTwiceAsync("currencies", currencies)).IsSameReferenceAs(currencies);
+        await Assert.That(await GetTwiceAsync("rates", rates)).IsSameReferenceAs(rates);
+        await Assert.That(_fetches).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task GetAsync_SameKeyAtOnce_FetchesOnce()
+    {
+        var answer = new TaskCompletionSource<string>();
+
+        var calls = Enumerable.Range(0, 20).Select(_ => GetAsync("key", _ => answer.Task)).ToList();
+        answer.SetResult("value");
+        var values = await Task.WhenAll(calls);
+
+        await Assert.That(values.All(value => value == "value")).IsTrue();
+        await Assert.That(_fetches).IsEqualTo(1);
+        await AssertResultsAsync(["fetched", .. Enumerable.Repeat("cached", 19)]);
+    }
+
+    [Test]
+    public async Task GetAsync_FetchFails_ReturnsNullAndPauses()
+    {
+        var failed = await FailAsync("key");
+        var paused = await GetAsync("other key", "value");
+
+        await Assert.That(failed).IsNull();
+        await Assert.That(paused).IsNull();
+        await Assert.That(_fetches).IsEqualTo(1);
+        await AssertResultsAsync("unavailable", "unavailable");
+        var warning = Logs.Single(log => log.Level >= LogLevel.Warning);
+        await Assert.That(warning.Message).Contains("Shop");
+        await Assert.That(warning.Message).Contains("00:01:00");
+    }
+
+    [Test]
+    public async Task GetAsync_SharedFetchFails_PausesOnce()
+    {
+        var answer = new TaskCompletionSource<string>();
+
+        var calls = Enumerable.Range(0, 5).Select(_ => GetAsync("key", _ => answer.Task)).ToList();
+        answer.SetException(new HttpRequestException("No connection"));
+        var values = await Task.WhenAll(calls);
+
+        await Assert.That(values.All(value => value is null)).IsTrue();
+        await Assert.That(Logs.Count(log => log.Level >= LogLevel.Warning)).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task GetAsync_OneSourceFails_OthersStillWork()
+    {
+        await FailAsync("key");
+
+        await Assert.That(await GetAsync("key", "value", source: "Other")).IsEqualTo("value");
+    }
+
+    [Test]
+    public async Task GetAsync_PausedButCached_ReturnsCachedValue()
+    {
+        await GetAsync("cached key", "value");
+        await FailAsync("other key");
+
+        await Assert.That(await GetAsync("cached key", "new value")).IsEqualTo("value");
+    }
+
+    [Test]
+    public async Task GetAsync_FailureThenPauseEnds_FetchesAgain()
+    {
+        await FailAsync("key");
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+
+        await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
+    }
+
+    [Test]
+    public async Task GetAsync_TooManyRequests_PausesForRetryAfter()
+    {
+        var answer = await CallApiAsync(_ => new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+        {
+            Headers = { { "Retry-After", "300" } }
+        });
+
+        await Assert.That(answer).IsNull();
+        _clock.Advance(TimeSpan.FromSeconds(299));
+        await Assert.That(await GetAsync("key", "value")).IsNull();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
+    }
+
+    [Test]
+    public async Task GetAsync_HtmlInsteadOfJson_ReturnsNullAndPauses()
+    {
+        var answer = await CallApiAsync(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("<html>Back soon</html>", Encoding.UTF8, "text/html")
+        });
+
+        await Assert.That(answer).IsNull();
+        await Assert.That(await GetAsync("key", "value")).IsNull();
+    }
+
+    [Test]
+    public async Task GetAsync_LimitReached_ReturnsNullWithoutPause()
+    {
+        var answer = await CallApiAsync(_ => throw new RequestLimitReachedException("Shop"));
+
+        await Assert.That(answer).IsNull();
+        await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
+        await AssertResultsAsync("unavailable", "fetched");
+        await Assert.That(Logs.Any(log => log.Level >= LogLevel.Warning)).IsFalse();
+    }
+
+    [Test]
+    public async Task GetAsync_OneOfTwoCallersLeaves_OtherStillGetsResult()
+    {
+        var answer = new TaskCompletionSource<string>();
+        using var leaving = new CancellationTokenSource();
+        var first = GetAsync("key", token => answer.Task.WaitAsync(token), leaving.Token);
+        var second = GetAsync("key", token => answer.Task.WaitAsync(token));
+
+        await leaving.CancelAsync();
+        await Assert.That(() => first).Throws<OperationCanceledException>();
+        answer.SetResult("value");
+
+        await Assert.That(await second).IsEqualTo("value");
+        await Assert.That(_fetches).IsEqualTo(1);
+        await AssertResultsAsync("fetched", "cached");
+        await Assert.That(await GetAsync("other key", "not paused")).IsEqualTo("not paused");
+    }
+
+    [Test]
+    public async Task GetAsync_OnlyCallerLeaves_CancelsTheFetch()
+    {
+        var fetchCancelled = new TaskCompletionSource();
+        using var leaving = new CancellationTokenSource();
+        var call = GetAsync("key", WaitForCancellationAsync, leaving.Token);
+
+        await leaving.CancelAsync();
+
+        await Assert.That(() => call).Throws<OperationCanceledException>();
+        await fetchCancelled.Task.WaitAsync(TestGuard.Limit);
+
+        async Task<string> WaitForCancellationAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+
+                return "never";
+            }
+            finally
+            {
+                fetchCancelled.SetResult();
+            }
+        }
+    }
+
+    [Test]
+    public async Task GetAsync_FetchCancelledByCaller_DoesNotPause()
+    {
+        var pause = _provider.GetRequiredService<SourcePause>();
+        var gateway = new CachedSourceGateway(
+            new PassThroughCache(),
+            pause,
+            _provider.GetRequiredService<SourceMetrics>(),
+            _provider.GetRequiredService<ILogger<CachedSourceGateway>>());
+        using var leaving = new CancellationTokenSource();
+        var call = gateway.GetAsync(
+            "Shop", "key", Lifetime, token => new TaskCompletionSource<string>().Task.WaitAsync(token), leaving.Token);
+
+        await leaving.CancelAsync();
+
+        await Assert.That(() => call).Throws<OperationCanceledException>();
+        await Assert.That(pause.IsPaused("Shop")).IsFalse();
+        await Assert.That(Logs.Any(log => log.Level >= LogLevel.Warning)).IsFalse();
+        await AssertResultsAsync();
+    }
+
+    [Test]
+    public async Task GetAsync_ManyKeys_StaysWithinSizeLimit()
+    {
+        await using var provider = CreateProvider(("Cache:SizeLimitBytes", "20000"));
+        var gateway = provider.GetRequiredService<ISourceGateway>();
+
+        for (var key = 0; key < 200; key++)
+        {
+            await gateway.GetAsync(
+                "Shop", $"key {key}", Lifetime, _ => Task.FromResult(new string('a', 1_000)), CancellationToken.None);
+        }
+
+        var cache = (MemoryCache)provider.GetRequiredService<IMemoryCache>();
+        await Assert.That(cache.Count).IsBetween(1, 24);
+    }
+
+    [Test]
+    public async Task AddSourceGateway_NoSettings_UsesDefaultSize()
+    {
+        await Assert.That(_provider.GetRequiredService<IOptions<CacheSizeSettings>>().Value)
+            .IsEqualTo(new CacheSizeSettings { SizeLimitBytes = 52_428_800 });
+    }
+
+    [Test]
+    public async Task AddSourceGateway_SizeNotPositive_FailsAtStartupNamingTheSetting()
+    {
+        await using var provider = CreateProvider(("Cache:SizeLimitBytes", "0"));
+        var startupCheck = provider.GetRequiredService<IStartupValidator>();
+
+        await Assert.That(startupCheck.Validate)
+            .Throws<OptionsValidationException>().WithMessageContaining("Cache:SizeLimitBytes");
+    }
+
+    private IReadOnlyList<FakeLogRecord> Logs => _provider.GetFakeLogCollector().GetSnapshot();
+
+    private ServiceProvider CreateProvider(params (string Setting, string Value)[] settings) =>
+        TestServices.Create(settings)
+            .AddSingleton<TimeProvider>(_clock)
+            .AddLogging(logging => logging.AddFakeLogging())
+            .AddSourceHttp()
+            .AddSourceGateway()
+            .BuildServiceProvider();
+
+    private Task<string?> GetAsync(string key, string value, string source = "Shop") =>
+        FetchAsync(source, key, _ => Task.FromResult(value), CancellationToken.None);
+
+    private Task<string?> GetAsync(
+        string key, Func<CancellationToken, Task<string>> fetch, CancellationToken cancellationToken = default) =>
+        FetchAsync("Shop", key, fetch, cancellationToken);
+
+    private Task<string?> FailAsync(string key) =>
+        GetAsync(key, _ => throw new HttpRequestException("No connection"));
+
+    private async Task<T?> GetTwiceAsync<T>(string key, T value)
+        where T : class
+    {
+        await FetchAsync("Shop", key, _ => Task.FromResult(value), CancellationToken.None);
+
+        return await FetchAsync("Shop", key, _ => Task.FromResult(value), CancellationToken.None);
+    }
+
+    /// <summary>Calls a real Refit client, whose HTTP answer is made up.</summary>
+    private async Task<TestAnswer?> CallApiAsync(Func<HttpRequestMessage, HttpResponseMessage> answer)
+    {
+        using var http = new HttpClient(new FakeHttpHandler(answer)) { BaseAddress = new Uri("https://shop.test/") };
+        var api = RestService.ForGenerated<ITestApi>(http, TestApiJson.Default);
+
+        return await FetchAsync("Shop", "api", api.GetAsync, CancellationToken.None);
+    }
+
+    private Task<T?> FetchAsync<T>(
+        string source, string key, Func<CancellationToken, Task<T>> fetch, CancellationToken cancellationToken)
+        where T : class =>
+        _gateway.GetAsync(
+            source,
+            key,
+            Lifetime,
+            token =>
+            {
+                Interlocked.Increment(ref _fetches);
+
+                return fetch(token);
+            },
+            cancellationToken).WaitAsync(TestGuard.Limit, CancellationToken.None);
+
+    private async Task AssertResultsAsync(params string[] expected)
+    {
+        var results = _results.GetMeasurementSnapshot();
+
+        await Assert.That(results.Select(result => result.Tags["nibour.source.result"])).IsEquivalentTo(expected);
+        await Assert.That(results.All(result => (string?)result.Tags["nibour.source.name"] == "Shop")).IsTrue();
+        await Assert.That(results.Sum(result => result.Value)).IsEqualTo(expected.Length);
+    }
+}

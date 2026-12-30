@@ -23,8 +23,8 @@ Applies to `src/`. Tests keep the guidance in the testing instructions.
 ### Patterns
 
 - Prefer **records** for DTOs, value objects, and other immutable data carriers.
-- Use `LoggerMessage`-generated `partial` methods on a `partial class` — never log inline (e.g., `logger.LogInformation(…)`). Do not make existing types partial without explicit user sign-off. Do not fall back to inline logging.
-- If a type cannot be made partial (no user sign-off obtained), do not modify its logging calls — surface the conflict to the user and wait for instruction rather than silently falling back to inline logging. Present at least these options: (1) make the type `partial`; (2) move the `LoggerMessage` methods to a separate type — group reusable messages in one shared class, and keep the rest in a per-type class.
+- Keep all log messages in one file, `LogTemplates.cs`, as `LoggerMessage` extension methods on `ILogger`. Never log inline (e.g., `logger.LogInformation(…)`).
+- Do not make existing types partial without explicit user sign-off.
 
 ## ASP.NET API Conventions
 
