@@ -24,6 +24,18 @@ internal static class StatisticsRegistration
         return services;
     }
 
+    /// <summary>Adds the background check for external APIs that become unusually slow.</summary>
+    /// <param name="services">The services to add to.</param>
+    /// <returns>The same services.</returns>
+    /// <remarks>It needs the statistics store, which is added separately.</remarks>
+    public static IServiceCollection AddAnomalyCheck(this IServiceCollection services)
+    {
+        services.AddSingleton<AnomalyMonitor>();
+        services.AddHostedService<AnomalyService>();
+
+        return services;
+    }
+
     /// <summary>Adds the limits between fast, average and slow.</summary>
     /// <param name="services">The services to add to.</param>
     private static void AddStatisticsSettings(this IServiceCollection services)

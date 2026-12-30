@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Sources;
@@ -46,6 +47,14 @@ public class InfrastructureRegistrationTests
         await Assert.That(Read<StatisticsSettings>(provider)).IsEqualTo(new StatisticsSettings());
         await Assert.That(Read<AnomalySettings>(provider)).IsEqualTo(new AnomalySettings());
         await Assert.That(Read<ExchangeRateSettings>(provider)).IsEqualTo(new ExchangeRateSettings());
+    }
+
+    [Test]
+    public async Task AddInfrastructure_AppSettings_StartsTheAnomalyCheckWithTheApplication()
+    {
+        await using var provider = CreateProvider();
+
+        await Assert.That(provider.GetServices<IHostedService>().Count(service => service is AnomalyService)).IsEqualTo(1);
     }
 
     [Test]

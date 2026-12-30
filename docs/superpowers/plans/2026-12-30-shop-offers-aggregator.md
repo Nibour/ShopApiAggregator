@@ -526,23 +526,25 @@ WooCommerce, address `https://kryptronix.in/`:
 
 **Files:**
 - Create: `src/ShopApiAggregator.Infrastructure/Statistics/{AnomalyMonitor,AnomalyService}.cs`
-- Modify: `src/ShopApiAggregator.Infrastructure/{InfrastructureRegistration,Logging/LogTemplates}.cs`
+- Modify: `src/ShopApiAggregator.Infrastructure/{InfrastructureRegistration,Logging/LogTemplates,Statistics/StatisticsRegistration}.cs` (`AddAnomalyCheck`)
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/Statistics/{AnomalyMonitorTests,AnomalyServiceTests}.cs`
 
 **Interfaces:**
 - Consumes: `IStatisticsStore`, `AnomalyRule`, `AnomalySettings` from Task 5.
 - Produces: `internal sealed class AnomalyMonitor { public void Check(); }` and `internal sealed class AnomalyService : BackgroundService`.
 
-- [ ] **Step 1: Write the failing tests** with a substituted store, `FakeLogger` and `FakeTimeProvider`:
+- [x] **Step 1: Write the failing tests** with a substituted store, `FakeLogger` and `FakeTimeProvider`:
   - `Check_AnomalyStarts_LogsWarningOnce`: two checks give one `Warning` containing the source, both averages and the number of recent requests.
   - `Check_AnomalyEnds_LogsInformationOnce`.
   - `Check_AnomalyReturns_LogsWarningAgain`.
   - `Check_TwoSources_AreTrackedSeparately`.
+  - `Check_NothingUnusual_LogsNothing` and `Check_LimitsInSettings_AreUsed`.
+  - `StopAsync_BetweenChecks_EndsQuietly`, and `AddInfrastructure_AppSettings_StartsTheAnomalyCheckWithTheApplication`.
   - `ExecuteAsync_CheckFails_KeepsRunning`: the store throws on the first interval, that error is logged, and the second interval still runs.
-- [ ] **Step 2: Run the Infrastructure tests.** Expected: build error.
-- [ ] **Step 3: Implement.** The monitor remembers which sources are currently slow. The service uses `PeriodicTimer` with the registered `TimeProvider`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add the background check for slow external APIs`
+- [x] **Step 2: Run the Infrastructure tests.** Expected: build error.
+- [x] **Step 3: Implement.** The monitor remembers which sources are currently slow. The service uses `PeriodicTimer` with the registered `TimeProvider`.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add the background check for slow external APIs`
 
 ---
 

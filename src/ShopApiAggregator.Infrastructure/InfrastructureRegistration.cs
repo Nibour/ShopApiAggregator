@@ -11,7 +11,7 @@ namespace ShopApiAggregator.Infrastructure;
 /// <summary>Registers everything that talks to the external APIs.</summary>
 public static class InfrastructureRegistration
 {
-    /// <summary>Adds the shops, the exchange rates, and what they share: HTTP, cache and statistics.</summary>
+    /// <summary>Adds the shops, the exchange rates, and what they share: HTTP, cache, statistics and the check for slow APIs.</summary>
     /// <param name="services">The services to add to.</param>
     /// <param name="configuration">The settings, from which the shops are read.</param>
     /// <returns>The same services.</returns>
@@ -21,6 +21,7 @@ public static class InfrastructureRegistration
             .AddSourceHttp()
             .AddSourceGateway()
             .AddRequestStatistics()
+            .AddAnomalyCheck()
             .AddShops(configuration)
             .AddExchangeRates();
 }
