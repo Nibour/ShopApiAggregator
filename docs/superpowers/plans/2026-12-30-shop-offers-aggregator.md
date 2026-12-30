@@ -179,13 +179,13 @@ public sealed record PerformanceWindow(double? OverallAverageMs, double? RecentA
 public sealed record AnomalyRule(double PercentAbove, int MinimumRequests) { public bool IsAnomaly(PerformanceWindow window); }
 ```
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `Classify_BoundaryValue_ReturnsExpectedBucket`, limits 100 and 200: `99.9` Fast, `100` Average, `200` Average, `200.1` Slow.
   - `IsAnomaly_…`, rule 50 % and 3 requests, overall average 100: recent `150.1` with 3 requests is `true`; `150` with 3 is `false`; `120` with 3 is `false`; `500` with 2 is `false`; no averages with 0 requests is `false`.
-- [ ] **Step 2: Run the Domain tests.** Expected: build error.
-- [ ] **Step 3: Implement the types.**
-- [ ] **Step 4: Run the Domain tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add statistics and anomaly rules`
+- [x] **Step 2: Run the Domain tests.** Expected: build error.
+- [x] **Step 3: Implement the types.**
+- [x] **Step 4: Run the Domain tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add statistics and anomaly rules`
 
 ---
 
