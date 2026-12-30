@@ -1,0 +1,91 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using ShopApiAggregator.Application;
+using ShopApiAggregator.Application.Sources;
+using ShopApiAggregator.Application.Statistics;
+using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Currencies;
+using ShopApiAggregator.Infrastructure.Http;
+using ShopApiAggregator.Infrastructure.Sources;
+using ShopApiAggregator.Infrastructure.Statistics;
+
+namespace ShopApiAggregator.Infrastructure.Tests;
+
+/// <summary>Uses the <c>appsettings.json</c> of the Api project.</summary>
+public class InfrastructureRegistrationTests
+{
+    [Test]
+    public async Task AddInfrastructure_AppSettings_RegistersAllSources()
+    {
+        await using var provider = CreateProvider();
+
+        var shops = provider.GetServices<IShopConnector>().Select(connector => connector.Shop);
+        var statistics = provider.GetRequiredService<IStatisticsStore>().Read();
+
+        await Assert.That(shops).IsEquivalentTo([
+            new Shop("Computer Lounge", new Uri("https://www.computerlounge.co.nz/")),
+            new Shop("EliteHubs", new Uri("https://elitehubs.com/")),
+            new Shop("Kryptronix", new Uri("https://kryptronix.in/"))
+        ]);
+        await Assert.That(statistics.Select(api => api.Name))
+            .IsEquivalentTo(["Computer Lounge", "EliteHubs", "Kryptronix", "Frankfurter"]);
+        await Assert.That(provider.GetRequiredService<IExchangeRateSource>().Name).IsEqualTo("Frankfurter");
+    }
+
+    [Test]
+    public async Task AddInfrastructure_AppSettings_AreValidAndMatchTheDefaults()
+    {
+        await using var provider = CreateProvider();
+
+        provider.GetRequiredService<IStartupValidator>().Validate();
+
+        await Assert.That(Read<CacheLifetimes>(provider)).IsEqualTo(new CacheLifetimes());
+        await Assert.That(Read<CacheSizeSettings>(provider)).IsEqualTo(new CacheSizeSettings());
+        await Assert.That(Read<HttpSettings>(provider)).IsEqualTo(new HttpSettings());
+        await Assert.That(Read<StatisticsSettings>(provider)).IsEqualTo(new StatisticsSettings());
+        await Assert.That(Read<AnomalySettings>(provider)).IsEqualTo(new AnomalySettings());
+        await Assert.That(Read<ExchangeRateSettings>(provider)).IsEqualTo(new ExchangeRateSettings());
+    }
+
+    [Test]
+    public async Task AddInfrastructure_ExchangeRateAddressGiven_IsUsed()
+    {
+        await using var provider = CreateProvider(("ExchangeRates:Address", "https://rates.test/"));
+
+        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("Frankfurter");
+
+        await Assert.That(client.BaseAddress).IsEqualTo(new Uri("https://rates.test/"));
+    }
+
+    [Test]
+    [Arguments("rates.test")]
+    [Arguments("ftp://rates.test/")]
+    public async Task AddInfrastructure_InvalidExchangeRateAddress_FailsAtStartupNamingTheSetting(string address)
+    {
+        await using var provider = CreateProvider(("ExchangeRates:Address", address));
+        var startupCheck = provider.GetRequiredService<IStartupValidator>();
+
+        await Assert.That(startupCheck.Validate)
+            .Throws<OptionsValidationException>().WithMessageContaining("ExchangeRates:Address");
+    }
+
+    private static T Read<T>(IServiceProvider provider)
+        where T : class => provider.GetRequiredService<IOptions<T>>().Value;
+
+    /// <summary>Registers everything, and checks that nothing it needs is missing.</summary>
+    private static ServiceProvider CreateProvider(params (string Setting, string Value)[] overrides)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
+            .AddInMemoryCollection(overrides.Select(item => KeyValuePair.Create(item.Setting, (string?)item.Value)))
+            .Build();
+
+        return new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddLogging()
+            .AddApplication()
+            .AddInfrastructure(configuration)
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+}

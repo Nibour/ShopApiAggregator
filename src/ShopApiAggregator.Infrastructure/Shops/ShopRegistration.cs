@@ -1,9 +1,10 @@
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Currencies.Frankfurter;
 using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops.Shopify;
 using ShopApiAggregator.Infrastructure.Shops.WooCommerce;
@@ -13,9 +14,6 @@ namespace ShopApiAggregator.Infrastructure.Shops;
 /// <summary>Registers the shops from the settings.</summary>
 internal static class ShopRegistration
 {
-    /// <summary>The name of the exchange rate source, which no shop can have.</summary>
-    private const string ExchangeRateSource = "Frankfurter";
-
     /// <summary>The number of letters in a currency code.</summary>
     private const int CurrencyCodeLength = 3;
 
@@ -37,7 +35,7 @@ internal static class ShopRegistration
             throw new InvalidOperationException($"{ShopSettings.SectionName}: at least one shop is needed.");
         }
 
-        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ExchangeRateSource };
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { FrankfurterSource.ApiName };
         services.AddSingleton<ProductReader>();
 
         foreach (var shop in shops)
@@ -75,7 +73,7 @@ internal static class ShopRegistration
         }
 
         var kind = settings.Kind ?? throw Invalid(place, nameof(ShopSettings.Kind), "is missing");
-        var address = IsWebAddress(settings.Address)
+        var address = SettingsValidation.IsWebAddress(settings.Address)
             ? settings.Address
             : throw Invalid(place, nameof(ShopSettings.Address), "must be a complete web address");
         var create = CreateConnector(kind, new Shop(name, address), settings.Currency, place);
@@ -114,12 +112,6 @@ internal static class ShopRegistration
                 throw new UnreachableException();
         }
     }
-
-    /// <summary>Checks whether an address can be called.</summary>
-    /// <param name="address">The address.</param>
-    /// <returns><see langword="true"/> if it is a complete HTTP or HTTPS address.</returns>
-    private static bool IsWebAddress([NotNullWhen(true)] Uri? address) =>
-        address is { IsAbsoluteUri: true } && (address.Scheme == Uri.UriSchemeHttps || address.Scheme == Uri.UriSchemeHttp);
 
     /// <summary>Describes a wrong setting.</summary>
     /// <param name="place">Where the shop's settings are.</param>

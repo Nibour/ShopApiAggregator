@@ -24,17 +24,15 @@ public static class ApplicationRegistration
     /// <summary>Adds the cache lifetimes from the settings.</summary>
     /// <param name="services">The services to add to.</param>
     /// <remarks>They are checked at startup, so that a wrong value is noticed before the first search.</remarks>
-    private static void AddCacheLifetimes(this IServiceCollection services) =>
-        services.AddOptions<CacheLifetimes>()
-            .BindConfiguration(CacheLifetimes.SectionName)
-            .Validate(cache => cache.ShopResults > TimeSpan.Zero, MustBePositive(nameof(CacheLifetimes.ShopResults)))
-            .Validate(cache => cache.ExchangeRates > TimeSpan.Zero, MustBePositive(nameof(CacheLifetimes.ExchangeRates)))
-            .Validate(cache => cache.Currencies > TimeSpan.Zero, MustBePositive(nameof(CacheLifetimes.Currencies)))
-            .ValidateOnStart();
+    private static void AddCacheLifetimes(this IServiceCollection services)
+    {
+        const string Section = CacheLifetimes.SectionName;
 
-    /// <summary>Describes a lifetime that is zero or negative.</summary>
-    /// <param name="setting">The name of the setting.</param>
-    /// <returns>The message.</returns>
-    private static string MustBePositive(string setting) =>
-        $"{CacheLifetimes.SectionName}:{setting} must be longer than zero.";
+        services.AddOptions<CacheLifetimes>()
+            .BindConfiguration(Section)
+            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.ShopResults)}", cache => cache.ShopResults)
+            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.ExchangeRates)}", cache => cache.ExchangeRates)
+            .ValidatePositive($"{Section}:{nameof(CacheLifetimes.Currencies)}", cache => cache.Currencies)
+            .ValidateOnStart();
+    }
 }

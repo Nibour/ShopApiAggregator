@@ -5,6 +5,7 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Timeout;
+using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Http;
@@ -43,17 +44,27 @@ internal static class SourceHttpClientRegistration
     /// <param name="source">The name of the source, which is also the name of the client.</param>
     /// <param name="address">The address of the source.</param>
     /// <returns>A builder to configure the client further.</returns>
+    public static IHttpClientBuilder AddSourceHttpClient(
+        this IServiceCollection services, string source, Uri address) =>
+        services.AddSourceHttpClient(source, _ => address);
+
+    /// <summary>Adds the HTTP client for one source, whose address is known only once the application runs.</summary>
+    /// <param name="services">The services to add to.</param>
+    /// <param name="source">The name of the source, which is also the name of the client.</param>
+    /// <param name="getAddress">Gets the address of the source, for example from options.</param>
+    /// <returns>A builder to configure the client further.</returns>
     /// <remarks>
     /// The handlers run in the order they are added. The limit and the statistics come after the retry, so that they
     /// count each attempt. The timeouts are part of the retry step, so the client's own timeout is switched off.
     /// </remarks>
-    public static IHttpClientBuilder AddSourceHttpClient(this IServiceCollection services, string source, Uri address)
+    public static IHttpClientBuilder AddSourceHttpClient(
+        this IServiceCollection services, string source, Func<IServiceProvider, Uri> getAddress)
     {
         services.AddSingleton(new SourceName(source));
 
-        var client = services.AddHttpClient(source, http =>
+        var client = services.AddHttpClient(source, (provider, http) =>
         {
-            http.BaseAddress = address;
+            http.BaseAddress = getAddress(provider);
             http.Timeout = Timeout.InfiniteTimeSpan;
             http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
         });

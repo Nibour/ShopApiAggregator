@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `CLAUDE.md` applies to all code. Most easily missed: no comments inside member bodies, XML docs on private and internal members too, no `null!`, logging only through `LoggerMessage`, records for data, `CancellationToken` on every async endpoint.
-- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).Validate(…).ValidateOnStart()`, and `IOptions<T>` where they are used. Error messages name the setting, such as `Cache:ShopResults`. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
+- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).Validate(…).ValidateOnStart()`, and `IOptions<T>` where they are used. Error messages name the setting, such as `Cache:ShopResults`. Checks that several settings share, such as `ValidatePositive`, are written once, in `src/ShopApiAggregator.Application/SettingsValidation.cs`. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
 - **All log messages live in one file,** `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`: a `private const string` for the text and a `LoggerMessage` extension method on `ILogger`. Code calls `logger.LogSourceFailed(…)`, so classes that log don't need to be `partial`. Each task adds the messages it uses.
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
@@ -57,16 +57,15 @@ src/ShopApiAggregator.Application/
   Offers/        OfferQuery, OfferSort, OfferSearch, SearchText
   Currencies/    CurrencyCatalog
   Statistics/    IStatisticsStore
-  ApplicationRegistration
+  ApplicationRegistration, SettingsValidation
 src/ShopApiAggregator.Infrastructure/
-  SettingsValidation
   Logging/       LogTemplates
   Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler, SourceName,
                  RequestLimitReachedException, StatisticsHandler, SourceHttpClientRegistration
   Sources/       CachedSourceGateway, CachedValue, SourcePause, SourcePausedException, CacheSizeSettings,
                  CacheClock, SourceMetrics, SourceOutcome, SourceGatewayRegistration
   Shops/         ShopSettings, ShopKind, ShopRegistration, ProductReader, Shopify/, WooCommerce/
-  ExchangeRates/ ExchangeRateSettings, Frankfurter/
+  Currencies/    ExchangeRateSettings, ExchangeRateRegistration, Frankfurter/
   Statistics/    StatisticsSettings, AnomalySettings, RunningAverage, ApiRecorder, InMemoryStatisticsStore,
                  StatisticsRegistration, AnomalyMonitor, AnomalyService
   InfrastructureRegistration
@@ -480,15 +479,15 @@ WooCommerce, address `https://kryptronix.in/`:
 ### Task 8: Exchange rates and registration
 
 **Files:**
-- Create: `src/ShopApiAggregator.Infrastructure/ExchangeRates/ExchangeRateSettings.cs`, `ExchangeRates/Frankfurter/{IFrankfurterApi,FrankfurterJson,FrankfurterRate,FrankfurterCurrency,FrankfurterSource}.cs`, `InfrastructureRegistration.cs`
-- Modify: `src/ShopApiAggregator.Api/appsettings.json`, and `Shops/ShopRegistration.cs`, which uses the name from `FrankfurterSource` instead of its own constant
-- Test: `tests/ShopApiAggregator.Infrastructure.Tests/ExchangeRates/FrankfurterSourceTests.cs`, `InfrastructureRegistrationTests.cs`
+- Create: `src/ShopApiAggregator.Infrastructure/Currencies/{ExchangeRateSettings,ExchangeRateRegistration}.cs`, `Currencies/Frankfurter/{IFrankfurterApi,FrankfurterJson,FrankfurterRate,FrankfurterCurrency,FrankfurterSource}.cs`, `InfrastructureRegistration.cs`
+- Modify: `src/ShopApiAggregator.Api/appsettings.json`, `Http/SourceHttpClientRegistration.cs` (an overload that gets the address from options), `src/ShopApiAggregator.Application/SettingsValidation.cs` (`IsWebAddress`, and moved here from Infrastructure), `src/ShopApiAggregator.Application/ApplicationRegistration.cs` (uses `ValidatePositive`), and `Shops/ShopRegistration.cs`, which uses the name from `FrankfurterSource` instead of its own constant
+- Test: `tests/ShopApiAggregator.Infrastructure.Tests/Currencies/FrankfurterSourceTests.cs`, `InfrastructureRegistrationTests.cs`, `FakeClientFactory.cs`
 
 **Interfaces:**
 - Consumes: `IExchangeRateSource`, everything registered in Tasks 5 to 7.
 - Produces: `FrankfurterSource` with `Name` = `"Frankfurter"`, calling `/v2/rates?base=EUR` and `/v2/currencies`, and `public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```json
 [{"date":"2026-12-30","base":"EUR","quote":"EUR","rate":1.0},{"date":"2026-12-29","base":"EUR","quote":"INR","rate":99.73},{"date":"2026-12-29","base":"EUR","quote":"BAD","rate":0}]
@@ -496,11 +495,13 @@ WooCommerce, address `https://kryptronix.in/`:
 ```
 
   - `GetRatesAsync_Rates_ReturnsThemAgainstEuro`: INR is `99.73`; a rate of zero or less is left out; EUR is `1` even if the answer doesn't list it.
-  - `GetRatesAsync_EmptyList_Throws`, so a useless answer isn't cached for 6 hours.
+  - `GetRatesAsync_NoUsableRates_Throws` and `GetCurrenciesAsync_NoCurrencies_Throws`, so a useless answer isn't cached for 6 hours.
   - `GetCurrenciesAsync_MixedTypes_ReturnsOnlyCurrencies`: only NZD.
   - `AddInfrastructure_AppSettings_RegistersAllSources`: with the real `appsettings.json`, there are three connectors, and the store lists `Computer Lounge`, `EliteHubs`, `Kryptronix` and `Frankfurter`.
-- [ ] **Step 2: Run the Infrastructure tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Add the `ExchangeRates` section, and check that `appsettings.json` now has all of these:
+  - `AddInfrastructure_AppSettings_AreValidAndMatchTheDefaults`: every section in the file has the same values as the defaults in the code.
+  - `AddInfrastructure_…ExchangeRateAddress…`: the address comes from the settings, and an invalid one stops the startup.
+- [x] **Step 2: Run the Infrastructure tests.** Expected: FAIL.
+- [x] **Step 3: Implement.** Add the `ExchangeRates` section, and check that `appsettings.json` now has all of these:
 
 ```json
 "Shops": [
@@ -516,8 +517,8 @@ WooCommerce, address `https://kryptronix.in/`:
 ```
 
   Every section except `Shops` uses the options pattern from Global Constraints, with these values as defaults. Validate at startup that times, counts and the size limit are positive, that `AttemptTimeout` is not above `TotalTimeout`, and that `FastBelowMs` is not above `SlowAboveMs`.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Add exchange rates from Frankfurter and register all sources`
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Add exchange rates from Frankfurter and register all sources`
 
 ---
 

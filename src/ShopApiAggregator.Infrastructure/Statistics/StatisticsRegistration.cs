@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Statistics;
 using ShopApiAggregator.Domain.Statistics;
 using ShopApiAggregator.Infrastructure.Http;
