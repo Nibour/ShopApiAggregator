@@ -26,7 +26,7 @@ We take the project to be a job-application assignment. A reviewer will judge th
 | Caching | Caching |
 | Parallelism | Calling the sources |
 | Request statistics with performance buckets, in memory | `GET /api/v1/statistics`, Statistics |
-| Optional: JWT bearer authentication | `POST /api/v1/auth/token` |
+| Optional: JWT bearer authentication | `POST /api/v1/auth/token`, `POST /api/v1/auth/refresh` |
 | Optional: background check that logs anomalies | Anomaly check |
 | Solution in a GitHub or similar repository | `github.com/Nibour/ShopApiAggregator`, currently private. The reviewer needs access. |
 
@@ -52,7 +52,7 @@ We take the project to be a job-application assignment. A reviewer will judge th
 - User management. JWT login uses one configured demo user.
 - Feature flags and OpenTelemetry traces. The matching parts of `CLAUDE.md` apply only if these are added later.
 - Streaming offers to the caller as each shop answers. It could become a separate endpoint later.
-- A user interface.
+- A user interface of our own. The [Scalar](https://scalar.com) page at `/scalar`, added after the implementation, only shows the API for trying it out, and only in Development.
 
 ## Anti-goals
 
@@ -395,11 +395,13 @@ TUnit, with NSubstitute for fakes, following the testing rules in `CLAUDE.md`. N
 - The request limit: no request beyond it, and no pause or statistics entry because of it.
 - Statistics: bucket limits, failures, and many simultaneous writes with correct totals.
 - Anomaly rule: above, exactly at and below the limit, too few requests, and logging once.
+- Refresh tokens: replacing, reuse, expiry, and unknown or unreadable tokens.
 
 **Integration tests**, in `ShopApiAggregator.Api.Tests`, run the whole API with faked external APIs:
 - a search across all sources, one shop down, and all shops down;
 - `400` answers in `ProblemDetails` format;
-- `401` without a token or with an invalid one, and the full login flow;
+- `401` without a token or with an invalid one, and the full login flow, including the refresh;
+- the Scalar page and the OpenAPI document, which exist only in Development;
 - the shop and currency lists, an unknown currency, and `503` when no currency list is available;
 - statistics after a few searches;
 - the source result metric.
@@ -415,7 +417,7 @@ The README covers:
 - how to add a shop and a new kind of source;
 - the decisions behind caching, pausing, statistics and anomalies, and the known limits.
 
-`ShopApiAggregator.http` contains a ready-made request for each case. `compose.yaml` runs the service in Development and publishes its port, so `docker compose up` is enough to try it.
+`ShopApiAggregator.Api.http` contains a ready-made request for each case. `compose.yaml` runs the service in Development and publishes its port, so `docker compose up` is enough to try it.
 
 ## Left to the builder
 

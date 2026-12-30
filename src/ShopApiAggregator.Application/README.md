@@ -2,7 +2,7 @@
 
 What the application does: it searches the shops, combines and sorts their offers, and knows which currencies can be chosen. It also defines the interfaces it needs from the outside world, without knowing how they work.
 
-**References:** [Domain](../ShopApiAggregator.Domain/README.md), and one Microsoft package for reading settings.
+**References:** [Domain](../ShopApiAggregator.Domain/README.md), and two Microsoft packages for reading and checking settings.
 
 | Folder | Contains |
 |---|---|
