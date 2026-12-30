@@ -20,7 +20,7 @@ These interfaces are implemented in [Infrastructure](../ShopApiAggregator.Infras
 | `ISourceGateway` | The single way to get data from an external API: from the cache if possible, and not while the API is paused |
 | `IStatisticsStore` | Records requests and reads the statistics |
 
-`AddApplication()` registers everything. `SettingsValidation` holds the settings checks that several projects share.
+`AddApplication()` registers everything. `Settings/` holds the attributes that check the settings of all projects: `[Positive]` and `[WebAddress]`.
 
 **Start reading at** [OfferSearch.cs](Offers/OfferSearch.cs).
 

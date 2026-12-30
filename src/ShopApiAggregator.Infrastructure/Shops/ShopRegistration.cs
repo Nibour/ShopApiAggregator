@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ShopApiAggregator.Application;
+using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
 using ShopApiAggregator.Infrastructure.Currencies.Frankfurter;
@@ -73,7 +73,7 @@ internal static class ShopRegistration
         }
 
         var kind = settings.Kind ?? throw Invalid(place, nameof(ShopSettings.Kind), "is missing");
-        var address = SettingsValidation.IsWebAddress(settings.Address)
+        var address = WebAddressAttribute.IsWebAddress(settings.Address)
             ? settings.Address
             : throw Invalid(place, nameof(ShopSettings.Address), "must be a complete web address");
         var create = CreateConnector(kind, new Shop(name, address), settings.Currency, place);
