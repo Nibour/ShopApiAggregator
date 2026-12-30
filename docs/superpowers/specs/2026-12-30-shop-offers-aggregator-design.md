@@ -363,16 +363,13 @@ A background service runs every minute. For each source, it compares the average
 
 The comparison rule itself lives in Domain, so it can be tested without a background service.
 
-## Code quality setup
+## Build rules
 
-`CLAUDE.md` relies on tools this repository doesn't have yet. They come first, so all new code is checked from the start:
-
-- `.editorconfig`, `.globalconfig` and `stylecop.json` are copied unchanged from the template `CLAUDE.md` is based on, `kritikos-io/templates-dotnet` (Apache-2.0). No StyleCop rules are adjusted. The README credits the template.
-- StyleCop analyzers run in every project.
+- Only .NET's default compiler and analyzer rules apply. The project owner decided against StyleCop and the template's style files.
 - Warnings fail the build.
-- XML documentation is required in `src/` and not in `tests/`.
-
-The template's testing instructions, which `CLAUDE.md` refers to, are now part of `CLAUDE.md`. They rely on a `tests/Directory.Build.props`, which is added too.
+- The compiler reports public members without XML documentation in `src/`, not in `tests/`.
+- The testing rules in `CLAUDE.md` rely on a `tests/Directory.Build.props`, which is added.
+- The README credits `kritikos-io/templates-dotnet` (Apache-2.0), which the rules in `CLAUDE.md` come from.
 
 Package versions are the latest stable ones, with no previews. Packages released together with .NET stay on their 10.x versions, even though 11.x exists.
 
@@ -416,4 +413,4 @@ The README covers:
 
 - Names of types, files and settings, within `CLAUDE.md`.
 - The code technique behind the pause and the request limit. Their behaviour is defined under "Calling the sources".
-- The order of the work, as long as the code quality setup comes first.
+- The order of the work.

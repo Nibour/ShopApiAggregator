@@ -4,8 +4,6 @@
 
 > Use when writing or modifying C# source code. Covers non-obvious defaults not caught by analyzers. Applies to `**/*.cs`.
 
-Code style is enforced by `.editorconfig`, `.globalconfig`, and StyleCop analyzers — do not restate their rules.
-
 ### Non-Obvious Defaults
 
 - XML doc comments required on all `public` and `protected` members in `src/` (suppressed in `tests/` and `samples/`).
