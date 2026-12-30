@@ -14,5 +14,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/ShopApiAggregator.Application.Tests/ShopApiAggregator.Application.Tests.csproj" />
     <Project Path="tests/ShopApiAggregator.Domain.Tests/ShopApiAggregator.Domain.Tests.csproj" />
+    <Project Path="tests/ShopApiAggregator.Infrastructure.Tests/ShopApiAggregator.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

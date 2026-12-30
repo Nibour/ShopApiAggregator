@@ -58,13 +58,15 @@ src/ShopApiAggregator.Application/
   Statistics/    IStatisticsStore
   ApplicationRegistration
 src/ShopApiAggregator.Infrastructure/
-  Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler,
+  SettingsValidation
+  Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler, SourceName,
                  RequestLimitReachedException, StatisticsHandler, SourceHttpClientRegistration
   Sources/       CachedSourceGateway, CachedValue, SourcePause, SourcePausedException, CacheSizeSettings,
                  CacheClock, SourceMetrics, SourceOutcome
   Shops/         ShopSettings, ShopKind, ShopRegistration, ProductReader, Shopify/, WooCommerce/
   ExchangeRates/ ExchangeRateSettings, Frankfurter/
-  Statistics/    StatisticsSettings, InMemoryStatisticsStore, AnomalySettings, AnomalyMonitor, AnomalyService
+  Statistics/    StatisticsSettings, AnomalySettings, RunningAverage, ApiRecorder, InMemoryStatisticsStore,
+                 StatisticsRegistration, AnomalyMonitor, AnomalyService
   InfrastructureRegistration
 src/ShopApiAggregator.Api/
   Offers/  Shops/  Currencies/  Statistics/  Auth/  Telemetry/  Program.cs
@@ -279,8 +281,8 @@ Gateway keys: `offers:{normalised search}`, `rates`, `currencies`. The normalise
 ### Task 5: Statistics store and the HTTP pipeline
 
 **Files:**
-- Create: everything under `src/ShopApiAggregator.Infrastructure/Http/`, and `Statistics/{StatisticsSettings,AnomalySettings,InMemoryStatisticsStore}.cs`. The store needs the anomaly window, so `AnomalySettings` is created here with all four of its values
-- Test: `tests/ShopApiAggregator.Infrastructure.Tests/FakeHttpHandler.cs`, `Statistics/InMemoryStatisticsStoreTests.cs`, `Http/{RequestLimiterTests,SourceHttpClientTests}.cs`
+- Create: everything under `src/ShopApiAggregator.Infrastructure/Http/`, `SettingsValidation.cs`, and `Statistics/{StatisticsSettings,AnomalySettings,RunningAverage,ApiRecorder,InMemoryStatisticsStore,StatisticsRegistration}.cs`. The store needs the anomaly window, so `AnomalySettings` is created here with all four of its values
+- Test: `tests/ShopApiAggregator.Infrastructure.Tests/{FakeHttpHandler,TestClock,TestServices,TestGuard,StalledContent}.cs`, `Statistics/{InMemoryStatisticsStoreTests,StatisticsRegistrationTests}.cs`, `Http/{RequestLimiterTests,SourceHttpClientRegistrationTests,SourceHttpClientTests,TestSourceClient}.cs`
 
 **Interfaces:**
 - Consumes: `IStatisticsStore`, `BucketLimits`, `PerformanceWindow`.
@@ -298,18 +300,22 @@ public sealed record HttpSettings   // section "Http"
 }
 public sealed class RequestLimitReachedException : Exception;
 public sealed class RequestLimiter { public bool TryTake(string source); }
+internal static IServiceCollection AddSourceHttp(this IServiceCollection services);          // settings and limiter, call once
+internal static IServiceCollection AddRequestStatistics(this IServiceCollection services);   // settings and store, call once
 internal static IHttpClientBuilder AddSourceHttpClient(this IServiceCollection services, string source, Uri address);
+internal static OptionsBuilder<T> ValidatePositive<T, TValue>(this OptionsBuilder<T> builder, string name, Func<T, TValue> read);
+// AddSourceHttpClient also registers a SourceName, from which the store learns which sources exist
 
 // InMemoryStatisticsStore(IEnumerable<string> apis, BucketLimits limits, TimeSpan window, TimeProvider time)
 // FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> answer), with a Requests list; sets RequestMessage
 ```
 
-- [ ] **Step 1: Write the failing store tests.**
+- [x] **Step 1: Write the failing store tests.**
   - `Read_NoRequests_ListsEveryApi`: zero counts, `null` averages, three buckets.
   - `Record_MixedDurations_FillsBuckets`: 50, 150 and 400 ms with the last one failed give total 3, failed 1, average 200, one request per bucket.
   - `Record_ManyThreads_LosesNothing`: 8 tasks of 10,000 records give 80,000, while a parallel reader always sees bucket counts adding up to the total.
   - `ReadWindow_OldRequests_AreLeftOut`: 100 ms, then 6 minutes later 300 ms, gives overall 200, recent 300, 1 recent request.
-- [ ] **Step 2: Write the failing pipeline tests,** with `AddSourceHttpClient("Shop", …)`, a `FakeHttpHandler` and a `FakeTimeProvider`:
+- [x] **Step 2: Write the failing pipeline tests,** with `AddSourceHttpClient("Shop", …)`, a `FakeHttpHandler` and a `FakeTimeProvider`:
 
 | Test | Assertion |
 |---|---|
@@ -320,16 +326,21 @@ internal static IHttpClientBuilder AddSourceHttpClient(this IServiceCollection s
 | `Send_BodyStalls_TimesOutAndCountsFailures` | An answer whose body never ends: `TimeoutRejectedException`, 2 recorded as failed with at least 5 s each |
 | `Send_CallerLeaves_RecordsNothing` | The caller cancels during the request: 0 recorded |
 | `Send_LimitReached_ThrowsWithoutRequestOrRecord` | `RequestLimitReachedException`, no request sent, nothing recorded |
+| `Send_RetryWouldPassTheLimit_IsNotSent` | The retry counts against the limit too |
+| `Send_TotalTimePasses_StopsDuringTheRetry` | With a total of 7 s, the retry is cut off after 2 s |
+| `Send_ServerErrorWithRetryAfter_StillUsesTheShortDelay` | `503` with `Retry-After: 300` is retried after 375 to 625 ms |
+| `Send_ConnectionFails_RetriesOnce` | 2 recorded, both failed |
+| `AddSourceHttp_…`, `AddRequestStatistics_…` | Defaults apply without settings, settings are used, and invalid ones stop the startup, naming the setting |
 
-- [ ] **Step 3: Run** `dotnet test --project tests/ShopApiAggregator.Infrastructure.Tests`. Expected: build error.
-- [ ] **Step 4: Implement the store.** One lock per API protects its totals, buckets and the queue of recent timings. Drop timings older than the window on every record and read.
-- [ ] **Step 5: Implement the pipeline.** `HttpClient.Timeout` is infinite and the `User-Agent` is `ShopApiAggregator`. Handler order, outermost first:
+- [x] **Step 3: Run** `dotnet test --project tests/ShopApiAggregator.Infrastructure.Tests`. Expected: build error.
+- [x] **Step 4: Implement the store.** One lock per API protects its totals, buckets and the queue of recent timings. Drop timings older than the window on every record and read.
+- [x] **Step 5: Implement the pipeline.** `HttpClient.Timeout` is infinite and the `User-Agent` is `ShopApiAggregator`. Handler order, outermost first:
   1. `CallerTokenHandler` stores the caller's token in `request.Options`.
   2. `AddResilienceHandler` with total timeout, one retry, then attempt timeout, using the registered `TimeProvider`. Retry only `HttpRequestException`, `TimeoutRejectedException` and `5xx`. `ShouldRetryAfterHeader` is `false`, so a long `Retry-After` can't use up the total time; the pause handles it.
   3. `RequestLimitHandler` counts in a sliding one-minute window.
   4. `StatisticsHandler` times the request including `LoadIntoBufferAsync`. When cancelled, it records a failure only if the token from step 1 is not cancelled.
-- [ ] **Step 6: Run the tests.** Expected: PASS.
-- [ ] **Step 7: Commit** `Add request statistics, retries, timeouts and the request limit`
+- [x] **Step 6: Run the tests.** Expected: PASS.
+- [x] **Step 7: Commit** `Add request statistics, retries, timeouts and the request limit`
 
 ---
 
