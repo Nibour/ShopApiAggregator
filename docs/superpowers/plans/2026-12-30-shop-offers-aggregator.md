@@ -652,13 +652,12 @@ Settings section `Auth`: `Issuer` and `Audience` = `ShopApiAggregator`, `TokenLi
 - Create: `README.md`, `.env.sample`
 - Modify: `compose.yaml`, `src/ShopApiAggregator.Api/ShopApiAggregator.http` (renamed to `ShopApiAggregator.Api.http`)
 
-- [ ] **Step 1: Update `compose.yaml`:** `ASPNETCORE_ENVIRONMENT: Development`, port `8080:8080`, and the login from an optional `.env` file: `Auth__Username: ${AUTH_USERNAME:-demo}`, `Auth__Password: ${AUTH_PASSWORD:-demo}` and `Auth__SigningKey: ${AUTH_SIGNING_KEY:-}`. `.env.sample` lists the three values with a short explanation and is committed; `.env` is git-ignored. `docker compose up` must work without a `.env`. Rider and `dotnet run` keep using `appsettings.Development.json`, because .NET doesn't read `.env` files.
-- [ ] **Step 2: Fill the `.http` file:** get a token (done in Task 11), then one request for each endpoint and for each filter, sort and error case.
-- [ ] **Step 3: Write the README** with every point in the spec's Documentation section, plus:
+- [x] **Step 1: Update `compose.yaml`:** `ASPNETCORE_ENVIRONMENT: Development`, port `8080:8080`, and the login from an optional `.env` file: `Auth__Username: ${AUTH_USERNAME:-demo}`, `Auth__Password: ${AUTH_PASSWORD:-demo}` and `Auth__SigningKey: ${AUTH_SIGNING_KEY:-}`. `.env.sample` lists the three values with a short explanation and is committed; `.env` is git-ignored. `docker compose up` must work without a `.env`. Rider and `dotnet run` keep using `appsettings.Development.json`, because .NET doesn't read `.env` files.
+- [x] **Step 2: Fill the `.http` file:** get a token (done in Task 11), then one request for each endpoint and for each filter, sort and error case.
+- [x] **Step 3: Write the README** with every point in the spec's Documentation section, plus:
   - how the assignment's fallback requirement is met: cached results, and the offers of the shops that work;
   - the login in the `.http` file is saved by a script that only JetBrains editors run; elsewhere the token has to be pasted;
-  - known limits: 10 offers per shop, Shopify currencies come from settings, an empty list can mean a shop was down, a price filter drops unconverted offers, tokens stop working after a restart in Development, there is one demo user and no limit on login attempts, and all data is lost on restart;
-  - credit for `kritikos-io/templates-dotnet` (Apache-2.0) and Frankfurter.
-- [ ] **Step 4: Verify without external calls.** `dotnet build ShopApiAggregator.slnx` with 0 warnings, and `dotnet test --solution ShopApiAggregator.slnx`. Then `docker compose up --build -d`, and follow the README's commands for the token, `/api/v1/shops` and `/api/v1/statistics`.
-- [ ] **Step 5: Ask the project owner** for one real search. It sends one request to each shop and one to Frankfurter. With their yes, search `rtx 5070` in the running container, compare the offers with the shops' pages, and look at the statistics. Don't repeat it on failure; read the logs first.
-- [ ] **Step 6: Stop the container** with `docker compose down`, and **commit** `Add the README and ready-made requests`
+  - known limits: 10 offers per shop, Shopify currencies come from settings, an empty list can mean a shop was down, a price filter drops unconverted offers, tokens stop working after a restart in Development, there is one demo user and no limit on login attempts, and all data is lost on restart.
+- [x] **Step 4: Verify without external calls.** `dotnet build ShopApiAggregator.slnx` with 0 warnings, and `dotnet test --solution ShopApiAggregator.slnx`. Then `docker compose up --build -d`, and follow the README's commands for the token, `/api/v1/shops` and `/api/v1/statistics`.
+- [x] **Step 5: Ask the project owner** for one real search. It sends one request to each shop and one to Frankfurter. With their yes, search `rtx 5070` in the running container, compare the offers with the shops' pages, and look at the statistics. Don't repeat it on failure; read the logs first.
+- [x] **Step 6: Stop the container** with `docker compose down`, and **commit** `Add the README and ready-made requests`

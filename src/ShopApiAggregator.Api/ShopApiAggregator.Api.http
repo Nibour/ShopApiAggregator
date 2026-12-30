@@ -1,0 +1,120 @@
+# With Docker, use http://localhost:8080 instead.
+@host = http://localhost:5039
+@search = rtx%205070
+
+# Run the login first. In JetBrains editors such as Rider, it keeps the token for all other requests,
+# for one hour or until the application restarts. In other editors, delete the line that starts with ">"
+# and add a line with the accessToken from the answer: @token = ...
+
+### Login
+POST {{host}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "username": "demo", "password": "demo" }
+
+> {% client.global.set("token", response.body.accessToken); %}
+
+# Part 1: these requests call no external API.
+
+### Shops
+GET {{host}}/api/v1/shops
+Authorization: Bearer {{token}}
+
+### Statistics (run it again after a search)
+GET {{host}}/api/v1/statistics
+Authorization: Bearer {{token}}
+
+### OpenAPI document
+GET {{host}}/openapi/v1.json
+
+### Wrong password: 401
+POST {{host}}/api/v1/auth/token
+Content-Type: application/json
+
+{ "username": "demo", "password": "wrong" }
+
+### No token: 401
+GET {{host}}/api/v1/statistics
+
+### Unknown path: 404
+GET {{host}}/api/v1/nope
+
+### No search text: 400
+GET {{host}}/api/v1/offers
+Authorization: Bearer {{token}}
+
+### Unknown shop: 400
+GET {{host}}/api/v1/offers?search={{search}}&shop=nope
+Authorization: Bearer {{token}}
+
+### Price that is no number: 400
+GET {{host}}/api/v1/offers?search={{search}}&minPrice=abc
+Authorization: Bearer {{token}}
+
+### Negative price: 400
+GET {{host}}/api/v1/offers?search={{search}}&maxPrice=-1
+Authorization: Bearer {{token}}
+
+### Lowest price above the highest: 400
+GET {{host}}/api/v1/offers?search={{search}}&minPrice=500&maxPrice=100
+Authorization: Bearer {{token}}
+
+### Unreadable stock filter: 400
+GET {{host}}/api/v1/offers?search={{search}}&inStock=maybe
+Authorization: Bearer {{token}}
+
+### Unknown sorting: 400
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=date&sortOrder=up
+Authorization: Bearer {{token}}
+
+### Several mistakes at once: 400
+GET {{host}}/api/v1/offers?search=a&shop=nope&minPrice=abc&sortBy=date
+Authorization: Bearer {{token}}
+
+# Part 2: these requests call the real APIs. Shop results are kept for 10 minutes
+# and exchange rates for 6 hours, so the requests below share the same few calls
+# as long as the search text stays the same and the application keeps running.
+
+### Currencies (Frankfurter)
+GET {{host}}/api/v1/currencies
+Authorization: Bearer {{token}}
+
+### Unknown currency: 400
+GET {{host}}/api/v1/offers?search={{search}}&currency=XXX
+Authorization: Bearer {{token}}
+
+### All shops, prices in EUR (one request to each shop, and the exchange rates)
+GET {{host}}/api/v1/offers?search={{search}}
+Authorization: Bearer {{token}}
+
+### Prices in USD
+GET {{host}}/api/v1/offers?search={{search}}&currency=USD
+Authorization: Bearer {{token}}
+
+### One shop
+GET {{host}}/api/v1/offers?search={{search}}&shop=EliteHubs
+Authorization: Bearer {{token}}
+
+### Category
+GET {{host}}/api/v1/offers?search={{search}}&category=graphic
+Authorization: Bearer {{token}}
+
+### In stock only
+GET {{host}}/api/v1/offers?search={{search}}&inStock=true
+Authorization: Bearer {{token}}
+
+### Price range in EUR
+GET {{host}}/api/v1/offers?search={{search}}&minPrice=300&maxPrice=1000
+Authorization: Bearer {{token}}
+
+### Cheapest first
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=price
+Authorization: Bearer {{token}}
+
+### Most expensive first
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=price&sortOrder=desc
+Authorization: Bearer {{token}}
+
+### By name
+GET {{host}}/api/v1/offers?search={{search}}&sortBy=name
+Authorization: Bearer {{token}}

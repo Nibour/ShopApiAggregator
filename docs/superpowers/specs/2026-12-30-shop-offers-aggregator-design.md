@@ -369,7 +369,6 @@ The comparison rule itself lives in Domain, so it can be tested without a backgr
 - Warnings fail the build.
 - The compiler reports public members without XML documentation in `src/`, not in `tests/`.
 - The testing rules in `CLAUDE.md` rely on a `tests/Directory.Build.props`, which is added.
-- The README credits `kritikos-io/templates-dotnet` (Apache-2.0), which the rules in `CLAUDE.md` come from.
 
 Package versions are the latest stable ones, with no previews. Packages released together with .NET stay on their 10.x versions, even though 11.x exists.
 

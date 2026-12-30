@@ -4,3 +4,10 @@ services:
     build:
       context: .
       dockerfile: src/ShopApiAggregator.Api/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      Auth__Username: ${AUTH_USERNAME:-demo}
+      Auth__Password: ${AUTH_PASSWORD:-demo}
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
