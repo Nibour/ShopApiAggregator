@@ -1,6 +1,6 @@
 @ShopApiAggregator_HostAddress = http://localhost:5039
 
-GET {{ShopApiAggregator_HostAddress}}/weatherforecast/
+GET {{ShopApiAggregator_HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###

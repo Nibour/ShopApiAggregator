@@ -1,7 +1,6 @@
-﻿services:
+services:
   shopapiaggregator:
     image: shopapiaggregator
     build:
       context: .
-      dockerfile: src/ShopApiAggregator/Dockerfile
-
+      dockerfile: src/ShopApiAggregator.Api/Dockerfile

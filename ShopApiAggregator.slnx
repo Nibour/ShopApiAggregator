@@ -1,6 +1,14 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path="compose.yaml" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
   </Folder>
-  <Project Path="src/ShopApiAggregator/ShopApiAggregator.csproj" />
+  <Folder Name="/src/">
+    <Project Path="src/ShopApiAggregator.Api/ShopApiAggregator.Api.csproj" />
+    <Project Path="src/ShopApiAggregator.Application/ShopApiAggregator.Application.csproj" />
+    <Project Path="src/ShopApiAggregator.Domain/ShopApiAggregator.Domain.csproj" />
+    <Project Path="src/ShopApiAggregator.Infrastructure/ShopApiAggregator.Infrastructure.csproj" />
+  </Folder>
 </Solution>
