@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Scalar.AspNetCore;
 using ShopApiAggregator.Api.Auth;
 using ShopApiAggregator.Api.Currencies;
 using ShopApiAggregator.Api.Offers;
@@ -29,7 +31,16 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference(options => options
+            .WithTitle("ShopApiAggregator")
+            .AddPreferredSecuritySchemes(JwtBearerDefaults.AuthenticationScheme)
+            .DisableAgent()
+            .DisableMcp()
+            .DisableTelemetry()
+            .HideDeveloperTools()
+            .HideClientButton())
+        .AllowAnonymous();
 }
 
 app.UseAuthentication();

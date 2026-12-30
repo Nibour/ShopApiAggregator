@@ -31,6 +31,8 @@ dotnet run --project src/ShopApiAggregator.Api
 
 Both run in Development, where the login is `demo` / `demo`.
 
+The easiest way to try the API is its [Scalar](https://scalar.com) page in the browser: `http://localhost:8080/scalar` with Docker, or `http://localhost:5039/scalar` with .NET. Send the login request there, copy the `accessToken` from the answer into **Bearer Token** under **Authentication**, and the other endpoints work too.
+
 ### 2. Get a token and search
 
 In Bash (with .NET instead of Docker, change the port to `5039`):
@@ -70,7 +72,7 @@ The shops belong to other people, so please don't send them many different searc
 | [`GET /api/v1/currencies`](#get-apiv1currencies) | List the currencies |
 | [`GET /api/v1/statistics`](#get-apiv1statistics) | See how the external APIs perform |
 
-Every endpoint except the first needs the header `Authorization: Bearer <token>`, and answers `401` without a valid token. In Development, the OpenAPI document is at `/openapi/v1.json`.
+Every endpoint except the first needs the header `Authorization: Bearer <token>`, and answers `401` without a valid token. In Development, `/scalar` shows them all in the browser, and the OpenAPI document is at `/openapi/v1.json`.
 
 All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/rfc9457) format. A search with several mistakes reports all of them at once:
 

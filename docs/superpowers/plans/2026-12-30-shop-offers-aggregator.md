@@ -677,3 +677,5 @@ The review of the whole project found nothing critical or important, and seven s
 The project owner also asked for enums instead of text in `OfferRequest`: `OfferSort` and .NET's own `ListSortDirection`. ASP.NET Core reads enums case-sensitively, so the values are now `Price` and `Descending` instead of `price` and `desc`. The statistics return `PerformanceBucket` the same way: `Fast`, `Average` and `Slow`.
 
 The checks of single settings are now attributes on the settings classes. `[Positive]` and .NET's `[Url]` replace `ValidatePositive` and `IsWebAddress` from `SettingsValidation.cs`, which the tasks above still mention, and `[Required]` replaces `ValidateText`. The shops are not read through the options pattern, so they call `UrlAttribute.IsValid` directly.
+
+In Development, [Scalar](https://scalar.com) (`Scalar.AspNetCore` 3.6.0) shows the API at `/scalar`. Its AI chat, MCP integration, telemetry, developer toolbar and link to its web client are switched off, so the page sends nothing to Scalar.

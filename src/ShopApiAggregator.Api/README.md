@@ -9,7 +9,7 @@ The part that users see, and the project to start: the endpoints, the checks of 
 | `Offers`, `Shops`, `Currencies`, `Statistics` | One folder for each endpoint, with its requests and answers |
 | `Auth` | The token endpoint, the check of the tokens, and the login in the OpenAPI document |
 | `Telemetry` | The export of metrics |
-| `Program.cs` | Puts everything together |
+| `Program.cs` | Puts everything together, including the Scalar page at `/scalar` in Development |
 | `appsettings.json` | All [settings](../../README.md#settings) except the username, password and signing key |
 | `ShopApiAggregator.Api.http` | A ready-made request for every endpoint, filter and error |
 
