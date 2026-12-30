@@ -1,7 +1,7 @@
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
-using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Infrastructure.Sources;
 
 namespace ShopApiAggregator.Api.Telemetry;
@@ -29,7 +29,7 @@ internal static class MetricsRegistration
             return services;
         }
 
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var address) || !WebAddressAttribute.IsWebAddress(address))
+        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var address) || !new UrlAttribute().IsValid(address))
         {
             throw new InvalidOperationException(
                 $"{EndpointSetting} must be a complete web address, such as http://localhost:4317.");

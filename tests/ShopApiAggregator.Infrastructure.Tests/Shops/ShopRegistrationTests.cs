@@ -60,7 +60,7 @@ public class ShopRegistrationTests
     [Arguments("Shops:1:Address", "", "Second", "Address")]
     [Arguments("Shops:1:Address", "https://", "Shops:1", "Address")]
     [Arguments("Shops:1:Address", "second.test", "Second", "Address")]
-    [Arguments("Shops:1:Address", "ftp://second.test/", "Second", "Address")]
+    [Arguments("Shops:1:Address", "htps://second.test/", "Second", "Address")]
     [Arguments("Shops:1:Currency", "", "Second", "Currency")]
     [Arguments("Shops:1:Currency", "Rupees", "Second", "Currency")]
     [Arguments("Shops:1:Name", "FIRST", "FIRST", "Name")]

@@ -69,8 +69,8 @@ public class InfrastructureRegistrationTests
 
     [Test]
     [Arguments("", "The Address field is required")]
-    [Arguments("rates.test", "Address must be a complete web address")]
-    [Arguments("ftp://rates.test/", "Address must be a complete web address")]
+    [Arguments("rates.test", "The Address field is not a valid fully-qualified http, https, or ftp URL")]
+    [Arguments("htps://rates.test/", "The Address field is not a valid fully-qualified http, https, or ftp URL")]
     public async Task AddInfrastructure_InvalidExchangeRateAddress_FailsAtStartupNamingTheSetting(
         string address, string problem)
     {

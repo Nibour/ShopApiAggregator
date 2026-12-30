@@ -1,5 +1,4 @@
 using System.ComponentModel.DataAnnotations;
-using ShopApiAggregator.Application.Settings;
 
 namespace ShopApiAggregator.Infrastructure.Currencies;
 
@@ -11,6 +10,6 @@ public sealed record ExchangeRateSettings
 
     /// <summary>Gets the address of the Frankfurter API.</summary>
     [Required]
-    [WebAddress]
+    [Url]
     public Uri Address { get; init; } = new("https://api.frankfurter.dev/");
 }
