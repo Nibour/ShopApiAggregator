@@ -91,3 +91,26 @@ Applies to `src/`. Tests keep the guidance in the testing instructions.
 - Always pass `defaultValue:` — `client.GetBooleanValue("flag", defaultValue: false, context)`.
 - **Evaluation context** is built once per request via the configured context provider — do not assemble ad-hoc contexts inline.
 - Long-lived flags (kill switches, licensing) live in code; short-lived flags (rollouts, experiments) must have a removal date in their description and a tracking issue.
+
+## Test Project Conventions
+
+> Use when creating or modifying test projects under the tests/ folder. Covers naming conventions and structural guardrails. Applies to `tests/**`.
+
+Build configuration is handled by `tests/Directory.Build.props` — do not restate its settings.
+
+### Framework
+
+- **Testing**: TUnit.
+- **Mocking**: NSubstitute (analyzers auto-added when referenced).
+
+### Naming
+
+- Test project: `<ProjectUnderTest>.Tests` (matches InternalsVisibleTo default).
+- Test classes: `<ClassUnderTest>Tests`.
+- Test methods: must use `MethodName_Condition_ExpectedResult` format. Example: `Add_NegativeNumbers_ThrowsArgumentException`.
+
+### Structure
+
+- Follow **Arrange / Act / Assert**.
+- Always propose a set of basic tests for new or changed code. A basic test set must include at minimum: one happy-path test, one test per documented edge case or boundary condition, and one test for each expected exception.
+- If no edge cases are explicitly documented, use judgment to identify and cover the most likely boundary conditions (e.g. null inputs, empty collections, zero/max values) and note the assumption in a comment.

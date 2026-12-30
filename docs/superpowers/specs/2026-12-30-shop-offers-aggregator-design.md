@@ -100,8 +100,10 @@ src/
                                      statistics store, anomaly background service
   ShopApiAggregator.Api/             endpoints, validation, JWT, startup
 tests/
-  ShopApiAggregator.UnitTests/
-  ShopApiAggregator.IntegrationTests/
+  ShopApiAggregator.Domain.Tests/
+  ShopApiAggregator.Application.Tests/
+  ShopApiAggregator.Infrastructure.Tests/
+  ShopApiAggregator.Api.Tests/             also holds the integration tests
 ```
 
 References:
@@ -370,13 +372,13 @@ The comparison rule itself lives in Domain, so it can be tested without a backgr
 - Warnings fail the build.
 - XML documentation is required in `src/` and not in `tests/`.
 
-`CLAUDE.md` also refers to testing instructions that don't exist here. Until they do, the rules in the next section apply. `CLAUDE.md` itself is not changed.
+The template's testing instructions, which `CLAUDE.md` refers to, are now part of `CLAUDE.md`. They rely on a `tests/Directory.Build.props`, which is added too.
 
 Package versions are the latest stable ones, with no previews. Packages released together with .NET stay on their 10.x versions, even though 11.x exists.
 
 ## Testing
 
-xUnit. No test uses the network or waits for real time to pass: HTTP answers are faked and the clock is controlled by the test. Sample answers are shortened copies of real ones, stored with the tests.
+TUnit, with NSubstitute for fakes, following the testing rules in `CLAUDE.md`. No test uses the network or waits for real time to pass: HTTP answers are faked and the clock is controlled by the test. Sample answers are shortened copies of real ones, stored with the tests.
 
 **Unit tests**
 - Each connector: normal, empty, broken and partly broken answers; price, currency and link conversion.
@@ -389,7 +391,7 @@ xUnit. No test uses the network or waits for real time to pass: HTTP answers are
 - Statistics: bucket limits, failures, and many simultaneous writes with correct totals.
 - Anomaly rule: above, exactly at and below the limit, too few requests, and logging once.
 
-**Integration tests** run the whole API with faked external APIs:
+**Integration tests**, in `ShopApiAggregator.Api.Tests`, run the whole API with faked external APIs:
 - a search across all sources, one shop down, and all shops down;
 - `400` answers in `ProblemDetails` format;
 - `401` without a token or with an invalid one, and the full login flow;
