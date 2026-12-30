@@ -1,6 +1,41 @@
-@ShopApiAggregator_HostAddress = http://localhost:5039
+@host = http://localhost:5039
+@search = rtx%205070
 
-GET {{ShopApiAggregator_HostAddress}}/openapi/v1.json
-Accept: application/json
+# Part 1: these requests call no external API.
 
-###
+### Shops
+GET {{host}}/api/v1/shops
+
+### Statistics (run it again after a search)
+GET {{host}}/api/v1/statistics
+
+### Several mistakes at once: 400
+GET {{host}}/api/v1/offers?search=a&shop=nope&minPrice=abc&sortBy=date
+
+### Lowest price above the highest: 400
+GET {{host}}/api/v1/offers?search={{search}}&minPrice=500&maxPrice=100
+
+### OpenAPI document
+GET {{host}}/openapi/v1.json
+
+# Part 2: these requests call the real APIs. Shop results are kept for 10 minutes
+# and exchange rates for 6 hours, so the requests below share the same few calls
+# as long as the search text stays the same and the app keeps running.
+
+### Currencies (Frankfurter)
+GET {{host}}/api/v1/currencies
+
+### All shops, prices in EUR (one request to each shop, and the exchange rates)
+GET {{host}}/api/v1/offers?search={{search}}
+
+### Cheapest first, prices in USD
+GET {{host}}/api/v1/offers?search={{search}}&currency=USD&sortBy=price&sortOrder=asc
+
+### One shop, in stock only
+GET {{host}}/api/v1/offers?search={{search}}&shop=EliteHubs&inStock=true
+
+### Price range in EUR, most expensive first
+GET {{host}}/api/v1/offers?search={{search}}&minPrice=300&maxPrice=1000&sortBy=price&sortOrder=desc
+
+### Unknown currency: 400
+GET {{host}}/api/v1/offers?search={{search}}&currency=XXX

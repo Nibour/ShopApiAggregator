@@ -553,7 +553,7 @@ WooCommerce, address `https://kryptronix.in/`:
 **Files:**
 - Create: `src/ShopApiAggregator.Api/Offers/{OfferEndpoints,OfferRequest,OfferRequestFilter,OfferResponse,OffersResponse}.cs`, `Shops/{ShopEndpoints,ShopResponse,ShopsResponse}.cs`, `Currencies/{CurrencyEndpoints,CurrencyResponse,CurrenciesResponse}.cs`, `Statistics/{StatisticsEndpoints,StatisticsResponse,ApiStatisticsResponse,BucketResponse}.cs`
 - Modify: `src/ShopApiAggregator.Api/Program.cs`
-- Test: `tests/ShopApiAggregator.Api.Tests/{ApiFactory,FakeExternalApis,OfferEndpointsTests,LookupEndpointsTests,StatisticsEndpointsTests}.cs`
+- Test: `tests/ShopApiAggregator.Api.Tests/{ApiFactory,FakeExternalApis,ResponseReading,OfferEndpointsTests,LookupEndpointsTests,StatisticsEndpointsTests}.cs`
 
 **Interfaces:**
 - Consumes: `OfferSearch`, `CurrencyCatalog`, `IShopConnector`, `IStatisticsStore`, `AddApplication`, `AddInfrastructure`.
@@ -561,8 +561,8 @@ WooCommerce, address `https://kryptronix.in/`:
 
 `OfferRequest` is bound with `[AsParameters]`: `string? Search, Shop, Category, Currency, SortBy, SortOrder`, `decimal? MinPrice, MaxPrice`, `bool? InStock`.
 
-- [ ] **Step 1: Write the test setup.** `FakeExternalApis : HttpMessageHandler` answers by host with the samples from Tasks 7 and 8, lets a test replace one host's answer, counts requests per host and throws for unknown hosts. `ApiFactory : WebApplicationFactory<Program>` installs it for all clients through `ConfigureHttpClientDefaults`.
-- [ ] **Step 2: Write the failing tests.**
+- [x] **Step 1: Write the test setup.** `FakeExternalApis : HttpMessageHandler` answers by host with the samples from Tasks 7 and 8, lets a test replace one host's answer, counts requests per host and throws for unknown hosts. `ApiFactory : WebApplicationFactory<Program>` installs it for all clients through `ConfigureHttpClientDefaults`.
+- [x] **Step 2: Write the failing tests.**
 
 | Test | Assertion |
 |---|---|
@@ -570,21 +570,26 @@ WooCommerce, address `https://kryptronix.in/`:
 | `Search_CurrencyGiven_ConvertsPrices` | `currency=inr`: an INR offer's `convertedPrice` equals its `price`, and `convertedCurrency` is `INR` |
 | `Search_OneShopDown_ReturnsOtherOffers` | One host answers `503`; repeat with **`200` and HTML** |
 | `Search_AllShopsDown_ReturnsEmptyList` | `200` and `{"offers":[]}` |
-| `Search_InvalidInput_ReturnsProblemDetails` | `400` and `application/problem+json` for: no `search`, `search=a`, 101 characters, `shop=nope` (lists the shops), `sortBy=nope` and `sortOrder=nope` (list the values), `minPrice=-1`, `minPrice=5&maxPrice=1`, `currency=ZZZ` (mentions `/api/v1/currencies`), **`minPrice=abc`, `inStock=maybe`** |
+| `Search_InvalidInput_ReturnsProblemDetails` | `400` and `application/problem+json` for: no `search`, `search=a`, 101 characters, `shop=nope` (lists the shops), `sortBy=nope` and `sortOrder=nope` (list the values), `minPrice=-1`, `minPrice=5&maxPrice=1`, `currency=ZZZ` (mentions `/api/v1/currencies`), **`minPrice=abc`, `inStock=maybe`**, and `minPrice=1,5`, which ASP.NET Core would read as 15. The `errors` field names the wrong parameter |
 | `Search_UnknownCurrency_CallsNoShop` | 0 requests to the shop hosts |
-| **`Search_EmptyOptionalParameters_AreIgnored`** | `?search=rtx&shop=&category=&currency=&sortBy=&sortOrder=` gives `200` and EUR |
+| **`Search_EmptyOptionalParameters_AreIgnored`** | `?search=rtx&shop=&category=&currency=&minPrice=&maxPrice=&inStock=&sortBy=&sortOrder=` gives `200` and EUR |
+| `Search_FiltersAndSorting_AreApplied` | Every filter and sort order reaches the search |
+| `Search_SeveralErrors_ReportsThemTogetherWithoutAnyRequest` | All wrong parameters in one answer, 0 external requests |
+| `Search_NoExchangeRates_ReturnsOffersWithoutConvertedPrices` | `convertedPrice` is `null` |
+| `UnknownPath_Always_Returns404AsProblemDetails` | |
+| `OpenApi_Document_DescribesEveryEndpoint` | Name, tag, summary and possible answers for each, and a description for each search parameter |
 | `GetShops_Always_ListsShopsWithoutCallingThem` | Three names and websites, 0 external requests |
 | `GetCurrencies_Available_ReturnsSortedList` | Only real currencies, sorted by code |
 | `GetCurrencies_Unavailable_Returns503` | `ProblemDetails` |
 | `GetStatistics_AfterRepeatedSearch_CountsRealRequestsOnly` | The same search twice gives 1 request per shop; bucket names are `fast`, `average`, `slow` |
 
-- [ ] **Step 3: Run** `dotnet test --project tests/ShopApiAggregator.Api.Tests`. Expected: FAIL with `404`.
-- [ ] **Step 4: Implement.**
-  - `OfferRequestFilter` collects all input errors into one `ValidationProblem`, treats empty text as not given, and checks the currency last, only when everything else is valid.
+- [x] **Step 3: Run** `dotnet test --project tests/ShopApiAggregator.Api.Tests`. Expected: FAIL with `404`.
+- [x] **Step 4: Implement.**
+  - `OfferRequestFilter` collects all input errors into one `ValidationProblem`, treats empty parameters as not given (ASP.NET Core sets `400` for an empty number, which the filter undoes), and checks the currency last, only when everything else is valid.
   - `Program.cs`: `AddProblemDetails`, `UseExceptionHandler`, `UseStatusCodePages`, and `RouteHandlerOptions.ThrowOnBadRequest = false`, so unreadable parameters also give `ProblemDetails` in Development.
   - Every endpoint has a name, a tag, a summary and its possible answers for OpenAPI.
-- [ ] **Step 5: Run the tests.** Expected: PASS.
-- [ ] **Step 6: Commit** `Add offers, shops, currencies and statistics endpoints`
+- [x] **Step 5: Run the tests.** Expected: PASS.
+- [x] **Step 6: Commit** `Add offers, shops, currencies and statistics endpoints`
 
 ---
 
