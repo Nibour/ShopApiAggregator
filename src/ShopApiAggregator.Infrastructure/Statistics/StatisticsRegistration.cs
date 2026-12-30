@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Statistics;
 using ShopApiAggregator.Domain.Statistics;
 using ShopApiAggregator.Infrastructure.Http;
@@ -45,7 +44,7 @@ internal static class StatisticsRegistration
 
         services.AddOptions<StatisticsSettings>()
             .BindConfiguration(StatisticsSettings.SectionName)
-            .ValidatePositive(FastBelow, statistics => statistics.FastBelowMs)
+            .ValidateDataAnnotations()
             .Validate(
                 statistics => statistics.FastBelowMs <= statistics.SlowAboveMs,
                 $"{FastBelow} must not be above {SlowAbove}.")
@@ -55,19 +54,11 @@ internal static class StatisticsRegistration
     /// <summary>Adds the settings of the anomaly check.</summary>
     /// <param name="services">The services to add to.</param>
     /// <remarks>The store needs them too, to know how long to keep single requests.</remarks>
-    private static void AddAnomalySettings(this IServiceCollection services)
-    {
-        const string Section = AnomalySettings.SectionName;
-
+    private static void AddAnomalySettings(this IServiceCollection services) =>
         services.AddOptions<AnomalySettings>()
-            .BindConfiguration(Section)
-            .ValidatePositive($"{Section}:{nameof(AnomalySettings.Interval)}", anomalies => anomalies.Interval)
-            .ValidatePositive($"{Section}:{nameof(AnomalySettings.Window)}", anomalies => anomalies.Window)
-            .ValidatePositive($"{Section}:{nameof(AnomalySettings.PercentAbove)}", anomalies => anomalies.PercentAbove)
-            .ValidatePositive(
-                $"{Section}:{nameof(AnomalySettings.MinimumRequests)}", anomalies => anomalies.MinimumRequests)
+            .BindConfiguration(AnomalySettings.SectionName)
+            .ValidateDataAnnotations()
             .ValidateOnStart();
-    }
 
     /// <summary>Creates a store that knows every source with an HTTP client.</summary>
     /// <param name="provider">Provides the sources, the settings and the clock.</param>

@@ -37,21 +37,22 @@ public class SourceHttpClientRegistrationTests
     }
 
     [Test]
-    [Arguments("Http:AttemptTimeout", "00:00:00")]
-    [Arguments("Http:AttemptTimeout", "00:00:13")]
-    [Arguments("Http:AttemptTimeout", "00:00:00.005")]
-    [Arguments("Http:TotalTimeout", "00:00:00")]
-    [Arguments("Http:TotalTimeout", "20")]
-    [Arguments("Http:RetryDelay", "-00:00:01")]
-    [Arguments("Http:RetryDelay", "00:00:13")]
-    [Arguments("Http:RequestsPerMinute", "0")]
-    [Arguments("Http:DefaultPause", "00:00:00")]
-    [Arguments("Http:MaxPause", "00:00:00")]
-    public async Task AddSourceHttp_InvalidSetting_FailsAtStartupNamingTheSetting(string setting, string value)
+    [Arguments("Http:AttemptTimeout", "00:00:00", "Http:AttemptTimeout must be between")]
+    [Arguments("Http:AttemptTimeout", "00:00:13", "Http:AttemptTimeout must not be longer than Http:TotalTimeout")]
+    [Arguments("Http:AttemptTimeout", "00:00:00.005", "Http:AttemptTimeout must be between")]
+    [Arguments("Http:TotalTimeout", "00:00:00", "Http:TotalTimeout must be between")]
+    [Arguments("Http:TotalTimeout", "20", "Http:TotalTimeout must be between")]
+    [Arguments("Http:RetryDelay", "-00:00:01", "RetryDelay must be above zero")]
+    [Arguments("Http:RetryDelay", "00:00:13", "Http:RetryDelay must not be longer than Http:TotalTimeout")]
+    [Arguments("Http:RequestsPerMinute", "0", "RequestsPerMinute must be above zero")]
+    [Arguments("Http:DefaultPause", "00:00:00", "DefaultPause must be above zero")]
+    [Arguments("Http:MaxPause", "00:00:00", "MaxPause must be above zero")]
+    public async Task AddSourceHttp_InvalidSetting_FailsAtStartupNamingTheSetting(
+        string setting, string value, string problem)
     {
         await using var provider = TestServices.Create((setting, value)).AddSourceHttp().BuildServiceProvider();
         var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
-        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(setting);
+        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(problem);
     }
 }

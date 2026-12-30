@@ -5,7 +5,6 @@ using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using Polly;
 using Polly.Timeout;
-using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Http;
@@ -29,12 +28,9 @@ internal static class SourceHttpClientRegistration
     {
         services.AddOptions<HttpSettings>()
             .BindConfiguration(HttpSettings.SectionName)
+            .ValidateDataAnnotations()
             .ValidateTimeout(nameof(HttpSettings.AttemptTimeout), http => http.AttemptTimeout)
             .ValidateTimeout(nameof(HttpSettings.TotalTimeout), http => http.TotalTimeout)
-            .ValidatePositive(NameOf(nameof(HttpSettings.RetryDelay)), http => http.RetryDelay)
-            .ValidatePositive(NameOf(nameof(HttpSettings.RequestsPerMinute)), http => http.RequestsPerMinute)
-            .ValidatePositive(NameOf(nameof(HttpSettings.DefaultPause)), http => http.DefaultPause)
-            .ValidatePositive(NameOf(nameof(HttpSettings.MaxPause)), http => http.MaxPause)
             .ValidateWithinTotal(nameof(HttpSettings.AttemptTimeout), http => http.AttemptTimeout)
             .ValidateWithinTotal(nameof(HttpSettings.RetryDelay), http => http.RetryDelay)
             .ValidateOnStart();

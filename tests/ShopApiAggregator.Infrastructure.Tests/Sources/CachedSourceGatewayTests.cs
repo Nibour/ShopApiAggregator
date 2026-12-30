@@ -293,7 +293,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         var startupCheck = invalidProvider.GetRequiredService<IStartupValidator>();
 
         await Assert.That(startupCheck.Validate)
-            .Throws<OptionsValidationException>().WithMessageContaining("Cache:SizeLimitBytes");
+            .Throws<OptionsValidationException>().WithMessageContaining("SizeLimitBytes must be above zero");
     }
 
     private IReadOnlyList<FakeLogRecord> Logs => provider.GetFakeLogCollector().GetSnapshot();

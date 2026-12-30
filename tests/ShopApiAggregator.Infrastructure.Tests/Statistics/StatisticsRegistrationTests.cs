@@ -49,18 +49,19 @@ public class StatisticsRegistrationTests
     }
 
     [Test]
-    [Arguments("Statistics:FastBelowMs", "0")]
-    [Arguments("Statistics:FastBelowMs", "201")]
-    [Arguments("Anomalies:Interval", "00:00:00")]
-    [Arguments("Anomalies:Window", "-00:01:00")]
-    [Arguments("Anomalies:PercentAbove", "0")]
-    [Arguments("Anomalies:MinimumRequests", "0")]
-    public async Task AddRequestStatistics_InvalidSetting_FailsAtStartupNamingTheSetting(string setting, string value)
+    [Arguments("Statistics:FastBelowMs", "0", "FastBelowMs must be above zero")]
+    [Arguments("Statistics:FastBelowMs", "201", "Statistics:FastBelowMs must not be above Statistics:SlowAboveMs")]
+    [Arguments("Anomalies:Interval", "00:00:00", "Interval must be above zero")]
+    [Arguments("Anomalies:Window", "-00:01:00", "Window must be above zero")]
+    [Arguments("Anomalies:PercentAbove", "0", "PercentAbove must be above zero")]
+    [Arguments("Anomalies:MinimumRequests", "0", "MinimumRequests must be above zero")]
+    public async Task AddRequestStatistics_InvalidSetting_FailsAtStartupNamingTheSetting(
+        string setting, string value, string problem)
     {
         await using var provider = CreateProvider((setting, value));
         var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
-        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(setting);
+        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(problem);
     }
 
     private static ServiceProvider CreateProvider(params (string Setting, string Value)[] settings)

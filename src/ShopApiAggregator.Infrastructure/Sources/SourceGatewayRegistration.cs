@@ -2,7 +2,6 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Sources;
 
 namespace ShopApiAggregator.Infrastructure.Sources;
@@ -17,9 +16,7 @@ internal static class SourceGatewayRegistration
     {
         services.AddOptions<CacheSizeSettings>()
             .BindConfiguration(CacheSizeSettings.SectionName)
-            .ValidatePositive(
-                $"{CacheSizeSettings.SectionName}:{nameof(CacheSizeSettings.SizeLimitBytes)}",
-                cache => cache.SizeLimitBytes)
+            .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddOptions<MemoryCacheOptions>().Configure<IOptions<CacheSizeSettings>, TimeProvider>(ConfigureMemory);
 

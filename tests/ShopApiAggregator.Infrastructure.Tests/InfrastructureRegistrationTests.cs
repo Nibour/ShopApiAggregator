@@ -68,15 +68,17 @@ public class InfrastructureRegistrationTests
     }
 
     [Test]
-    [Arguments("rates.test")]
-    [Arguments("ftp://rates.test/")]
-    public async Task AddInfrastructure_InvalidExchangeRateAddress_FailsAtStartupNamingTheSetting(string address)
+    [Arguments("", "The Address field is required")]
+    [Arguments("rates.test", "Address must be a complete web address")]
+    [Arguments("ftp://rates.test/", "Address must be a complete web address")]
+    public async Task AddInfrastructure_InvalidExchangeRateAddress_FailsAtStartupNamingTheSetting(
+        string address, string problem)
     {
         await using var provider = CreateProvider(("ExchangeRates:Address", address));
         var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
         await Assert.That(startupCheck.Validate)
-            .Throws<OptionsValidationException>().WithMessageContaining("ExchangeRates:Address");
+            .Throws<OptionsValidationException>().WithMessageContaining(problem);
     }
 
     private static T Read<T>(IServiceProvider provider)
