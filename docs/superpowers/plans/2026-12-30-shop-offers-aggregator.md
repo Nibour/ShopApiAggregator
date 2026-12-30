@@ -638,11 +638,11 @@ Settings section `Auth`: `Issuer` and `Audience` = `ShopApiAggregator`, `TokenLi
 - Consumes: `SourceMetrics.MeterName`.
 - Produces: `AddMetricsExport(this IServiceCollection, IConfiguration)`.
 
-- [ ] **Step 1: Write the failing tests.** `AddMetricsExport_NoEndpoint_RegistersNoMeterProvider`, `AddMetricsExport_EndpointSet_RegistersMeterProvider`, and `Search_Always_CountsSourceResults`: a search through the API adds one `fetched` for each shop.
-- [ ] **Step 2: Run the Api tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set: OTLP over gRPC, meters `System.Net.Http`, `Microsoft.AspNetCore.Hosting` and `SourceMetrics.MeterName`, `service.name` from the assembly name and `service.version` from `InformationalVersion`.
-- [ ] **Step 4: Run the Api tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Export OpenTelemetry metrics when an endpoint is configured`
+- [x] **Step 1: Write the failing tests.** `AddMetricsExport_NoEndpoint_RegistersNoMeterProvider`, `AddMetricsExport_EndpointSet_RegistersMeterProvider`, and `Search_Always_CountsSourceResults`: a search through the API adds one `fetched` for each source that works and one `unavailable` for a shop that is down. Also `AddMetricsExport_EndpointSet_ExportsOnlyTheChosenMeters` (with the application's name and version), `AddMetricsExport_IncompleteEndpoint_Throws` (such as `localhost:4317` without `http://`), and `Start_EndpointSet_ExportsMetrics` for the whole application.
+- [x] **Step 2: Run the Api tests.** Expected: FAIL, except the tests for no endpoint and for the counter, which exists since Task 6.
+- [x] **Step 3: Implement.** Only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set: OTLP over gRPC, meters `System.Net.Http`, `Microsoft.AspNetCore.Hosting` and `SourceMetrics.MeterName`, `service.name` from the assembly name and `service.version` from `InformationalVersion`. An incomplete address stops the application at startup, like every other wrong setting.
+- [x] **Step 4: Run the Api tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Export OpenTelemetry metrics when an endpoint is configured`
 
 ---
 

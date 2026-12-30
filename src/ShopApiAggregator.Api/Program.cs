@@ -3,6 +3,7 @@ using ShopApiAggregator.Api.Currencies;
 using ShopApiAggregator.Api.Offers;
 using ShopApiAggregator.Api.Shops;
 using ShopApiAggregator.Api.Statistics;
+using ShopApiAggregator.Api.Telemetry;
 using ShopApiAggregator.Application;
 using ShopApiAggregator.Infrastructure;
 
@@ -16,6 +17,7 @@ builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadReq
 builder.Services.AddJwtLogin();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddMetricsExport(builder.Configuration);
 
 var app = builder.Build();
 
