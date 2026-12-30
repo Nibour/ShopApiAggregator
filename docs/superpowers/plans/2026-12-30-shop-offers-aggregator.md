@@ -596,30 +596,34 @@ WooCommerce, address `https://kryptronix.in/`:
 ### Task 11: Login with JWT
 
 **Files:**
-- Create: `src/ShopApiAggregator.Api/Auth/{AuthSettings,AuthSettingsValidator,SigningKeyProvider,TokenIssuer,TokenRequest,TokenResponse,AuthEndpoints,AuthRegistration,BearerSecurityTransformer}.cs`
-- Modify: `Program.cs`, `appsettings.json`, `appsettings.Development.json`, `tests/ShopApiAggregator.Api.Tests/ApiFactory.cs`
+- Create: `src/ShopApiAggregator.Api/Auth/{AuthSettings,SigningKeyProvider,TokenIssuer,TokenRequest,TokenResponse,AuthEndpoints,AuthRegistration,BearerSecurityTransformer}.cs`
+- Modify: `Program.cs`, `appsettings.json`, `appsettings.Development.json`, `ShopApiAggregator.http`, `Directory.Packages.props`, `tests/ShopApiAggregator.Api.Tests/ApiFactory.cs` and the Task 10 tests
 - Test: `tests/ShopApiAggregator.Api.Tests/AuthTests.cs`
 
 **Interfaces:**
-- Produces: `POST /api/v1/auth/token`, `AddJwtLogin(this IServiceCollection, IConfiguration)`, `MapAuthEndpoints`, and `ApiFactory.CreateLoggedInClientAsync()`, which the Task 10 tests switch to.
+- Produces: `POST /api/v1/auth/token`, `AddJwtLogin(this IServiceCollection)`, `MapAuthEndpoints`, and `ApiFactory.CreateLoggedInClientAsync()`, which the Task 10 tests switch to.
 
 Settings section `Auth`: `Issuer` and `Audience` = `ShopApiAggregator`, `TokenLifetime` = `01:00:00`, plus `Username`, `Password` and `SigningKey`. `appsettings.Development.json` contains only `Username` and `Password`, both `demo`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 | Test | Assertion |
 |---|---|
 | `Request_NoToken_ReturnsUnauthorized` | `401` `ProblemDetails` for offers, shops, currencies and statistics, with 0 external requests |
-| `Request_InvalidToken_ReturnsUnauthorized` | Random text; signed with another key; expired; wrong audience |
+| `Request_InvalidToken_ReturnsUnauthorized` | Random text; signed with another key; not signed; expired; wrong audience; wrong issuer |
+| `Request_ValidToken_IsAccepted` | A correct token made by the test works, so the ones above fail only because of their mistake |
 | `Token_CorrectLogin_GivesAccess` | `tokenType` is `Bearer`, `expiresIn` is `3600`, and `/api/v1/shops` then answers `200` |
 | `Token_WrongLogin_ReturnsUnauthorized` | Wrong password, wrong user, empty body fields |
+| `Token_UnreadableBody_ReturnsBadRequest` | `400` for no body, broken JSON, and numbers instead of text |
 | `Start_ProductionWithoutKeyOrUser_Fails` | `OptionsValidationException` naming the missing setting; also for a key shorter than 32 bytes |
+| `Start_ProductionWithKeyAndUser_AcceptsThatUserOnly` | The configured user gets a token, `demo` does not |
+| `Start_WrongSetting_Fails` | In Development too: short key, no lifetime, empty issuer or audience |
 | `OpenApi_Document_DescribesBearerLogin` | `/openapi/v1.json` has a bearer scheme, required on offers but not on the token endpoint |
 
-- [ ] **Step 2: Run the Api tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.** `.RequireAuthorization()` goes on the `/api/v1` group, and the token endpoint is `.AllowAnonymous()`. `SigningKeyProvider` creates a random 32-byte key only in Development when none is configured. Compare logins with `CryptographicOperations.FixedTimeEquals` on SHA-256 hashes. Never log the login or the token.
-- [ ] **Step 4: Run the Api tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `Require a JWT and add the token endpoint`
+- [x] **Step 2: Run the Api tests.** Expected: FAIL.
+- [x] **Step 3: Implement.** `.RequireAuthorization()` goes on the `/api/v1` group, and the token endpoint is `.AllowAnonymous()`. `SigningKeyProvider` creates a random 32-byte key only in Development when none is configured. Compare logins with `CryptographicOperations.FixedTimeEquals` on SHA-256 hashes. Never log the login or the token. Tokens get no extra time after they expire. `Microsoft.Bcl.Cryptography` 10.0.16 is referenced directly, because the login package would bring in 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg).
+- [x] **Step 4: Run the Api tests.** Expected: PASS.
+- [x] **Step 5: Commit** `Require a JWT and add the token endpoint`
 
 ---
 
@@ -645,13 +649,14 @@ Settings section `Auth`: `Issuer` and `Audience` = `ShopApiAggregator`, `TokenLi
 ### Task 13: Documentation and final check
 
 **Files:**
-- Create: `README.md`
+- Create: `README.md`, `.env.sample`
 - Modify: `compose.yaml`, `src/ShopApiAggregator.Api/ShopApiAggregator.http` (renamed to `ShopApiAggregator.Api.http`)
 
-- [ ] **Step 1: Update `compose.yaml`:** `ASPNETCORE_ENVIRONMENT: Development` and port `8080:8080`.
-- [ ] **Step 2: Fill the `.http` file:** get a token, then one request for each endpoint and for each filter, sort and error case.
+- [ ] **Step 1: Update `compose.yaml`:** `ASPNETCORE_ENVIRONMENT: Development`, port `8080:8080`, and the login from an optional `.env` file: `Auth__Username: ${AUTH_USERNAME:-demo}`, `Auth__Password: ${AUTH_PASSWORD:-demo}` and `Auth__SigningKey: ${AUTH_SIGNING_KEY:-}`. `.env.sample` lists the three values with a short explanation and is committed; `.env` is git-ignored. `docker compose up` must work without a `.env`. Rider and `dotnet run` keep using `appsettings.Development.json`, because .NET doesn't read `.env` files.
+- [ ] **Step 2: Fill the `.http` file:** get a token (done in Task 11), then one request for each endpoint and for each filter, sort and error case.
 - [ ] **Step 3: Write the README** with every point in the spec's Documentation section, plus:
   - how the assignment's fallback requirement is met: cached results, and the offers of the shops that work;
+  - the login in the `.http` file is saved by a script that only JetBrains editors run; elsewhere the token has to be pasted;
   - known limits: 10 offers per shop, Shopify currencies come from settings, an empty list can mean a shop was down, a price filter drops unconverted offers, tokens stop working after a restart in Development, there is one demo user and no limit on login attempts, and all data is lost on restart;
   - credit for `kritikos-io/templates-dotnet` (Apache-2.0) and Frankfurter.
 - [ ] **Step 4: Verify without external calls.** `dotnet build ShopApiAggregator.slnx` with 0 warnings, and `dotnet test --solution ShopApiAggregator.slnx`. Then `docker compose up --build -d`, and follow the README's commands for the token, `/api/v1/shops` and `/api/v1/statistics`.

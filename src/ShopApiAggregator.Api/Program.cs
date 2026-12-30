@@ -1,3 +1,4 @@
+using ShopApiAggregator.Api.Auth;
 using ShopApiAggregator.Api.Currencies;
 using ShopApiAggregator.Api.Offers;
 using ShopApiAggregator.Api.Shops;
@@ -7,9 +8,12 @@ using ShopApiAggregator.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => options
+    .AddDocumentTransformer<BearerSecurityTransformer>()
+    .AddOperationTransformer<BearerSecurityTransformer>());
 builder.Services.AddProblemDetails();
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+builder.Services.AddJwtLogin();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
@@ -24,8 +28,13 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 
-var api = app.MapGroup("/api/v1");
+var api = app.MapGroup("/api/v1")
+    .RequireAuthorization()
+    .ProducesProblem(StatusCodes.Status401Unauthorized);
+api.MapAuthEndpoints();
 api.MapOfferEndpoints();
 api.MapShopEndpoints();
 api.MapCurrencyEndpoints();

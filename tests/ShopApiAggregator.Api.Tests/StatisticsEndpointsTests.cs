@@ -8,8 +8,9 @@ public class StatisticsEndpointsTests
     public async Task GetStatistics_NoRequestsYet_ListsEveryApi()
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var apis = (await factory.CreateClient().GetJsonAsync("/api/v1/statistics")).GetProperty("apis");
+        var apis = (await client.GetJsonAsync("/api/v1/statistics")).GetProperty("apis");
 
         await Assert.That(apis.GetTexts("name").SequenceEqual(
             ["Computer Lounge", "EliteHubs", "Kryptronix", "Frankfurter"])).IsTrue();
@@ -21,7 +22,7 @@ public class StatisticsEndpointsTests
     public async Task GetStatistics_AfterRepeatedSearch_CountsRealRequestsOnly()
     {
         await using var factory = new ApiFactory();
-        var client = factory.CreateClient();
+        var client = await factory.CreateLoggedInClientAsync();
         await client.GetJsonAsync("/api/v1/offers?search=rtx 5070");
         await client.GetJsonAsync("/api/v1/offers?search=RTX  5070&sortBy=price");
 
@@ -40,7 +41,7 @@ public class StatisticsEndpointsTests
     {
         await using var factory = new ApiFactory();
         factory.ExternalApis.Fail(FakeExternalApis.EliteHubs);
-        var client = factory.CreateClient();
+        var client = await factory.CreateLoggedInClientAsync();
         await client.GetJsonAsync("/api/v1/offers?search=rtx");
 
         var eliteHubs = (await client.GetJsonAsync("/api/v1/statistics")).GetProperty("apis")[1];

@@ -8,8 +8,9 @@ public class OfferEndpointsTests
     public async Task Search_AllSourcesWork_ReturnsOffersFromEveryShop()
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync("/api/v1/offers?search=rtx 5070");
+        var answer = await client.GetJsonAsync("/api/v1/offers?search=rtx 5070");
 
         await Assert.That(answer.EnumerateObject().Select(field => field.Name)).IsEquivalentTo(["offers"]);
         var offers = answer.GetProperty("offers");
@@ -24,8 +25,9 @@ public class OfferEndpointsTests
     public async Task Search_CurrencyGiven_ConvertsPrices()
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync("/api/v1/offers?search=rtx&shop=elitehubs&currency=inr");
+        var answer = await client.GetJsonAsync("/api/v1/offers?search=rtx&shop=elitehubs&currency=inr");
 
         var offer = answer.GetProperty("offers").EnumerateArray().Single();
         await Assert.That(offer.GetProperty("convertedPrice").GetDecimal()).IsEqualTo(107618.00m);
@@ -42,8 +44,9 @@ public class OfferEndpointsTests
     public async Task Search_FiltersAndSorting_AreApplied(string parameters, string expectedNames)
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync($"/api/v1/offers?search=rtx&{parameters}");
+        var answer = await client.GetJsonAsync($"/api/v1/offers?search=rtx&{parameters}");
 
         await Assert.That(string.Join('|', answer.GetProperty("offers").GetTexts("name"))).IsEqualTo(expectedNames);
     }
@@ -62,8 +65,9 @@ public class OfferEndpointsTests
         {
             factory.ExternalApis.Fail(FakeExternalApis.ComputerLounge);
         }
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync("/api/v1/offers?search=rtx");
+        var answer = await client.GetJsonAsync("/api/v1/offers?search=rtx");
 
         await Assert.That(answer.GetProperty("offers").GetTexts("shop")).IsEquivalentTo(["EliteHubs", "Kryptronix"]);
     }
@@ -76,8 +80,9 @@ public class OfferEndpointsTests
         {
             factory.ExternalApis.Fail(shop);
         }
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync("/api/v1/offers?search=rtx");
+        var answer = await client.GetJsonAsync("/api/v1/offers?search=rtx");
 
         await Assert.That(answer.GetRawText()).IsEqualTo("""{"offers":[]}""");
     }
@@ -87,8 +92,9 @@ public class OfferEndpointsTests
     {
         await using var factory = new ApiFactory();
         factory.ExternalApis.Fail(FakeExternalApis.Frankfurter);
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync("/api/v1/offers?search=rtx&shop=elitehubs&currency=USD");
+        var answer = await client.GetJsonAsync("/api/v1/offers?search=rtx&shop=elitehubs&currency=USD");
 
         await Assert.That(answer.GetProperty("offers")[0].GetProperty("convertedPrice").GetRawText()).IsEqualTo("null");
     }
@@ -113,8 +119,9 @@ public class OfferEndpointsTests
     public async Task Search_InvalidInput_ReturnsProblemDetails(string parameters, string field, string expectedHint)
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var problem = await factory.CreateClient()
+        var problem = await client
             .GetProblemAsync($"/api/v1/offers?{parameters}", HttpStatusCode.BadRequest);
 
         var errors = problem.GetProperty("errors");
@@ -130,8 +137,9 @@ public class OfferEndpointsTests
     public async Task Search_LengthAtTheLimit_IsChecked(int length, HttpStatusCode expected)
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        using var response = await factory.CreateClient().GetAsync($"/api/v1/offers?search={new string('a', length)}");
+        using var response = await client.GetAsync($"/api/v1/offers?search={new string('a', length)}");
 
         await Assert.That(response.StatusCode).IsEqualTo(expected);
     }
@@ -140,8 +148,9 @@ public class OfferEndpointsTests
     public async Task Search_SeveralErrors_ReportsThemTogetherWithoutAnyRequest()
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var problem = await factory.CreateClient().GetProblemAsync(
+        var problem = await client.GetProblemAsync(
             "/api/v1/offers?search=a&minPrice=abc&sortBy=nope&currency=ZZZ", HttpStatusCode.BadRequest);
 
         await Assert.That(problem.GetProperty("errors").EnumerateObject().Select(error => error.Name))
@@ -153,8 +162,9 @@ public class OfferEndpointsTests
     public async Task Search_EmptyOptionalParameters_AreIgnored()
     {
         await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
 
-        var answer = await factory.CreateClient().GetJsonAsync(
+        var answer = await client.GetJsonAsync(
             "/api/v1/offers?search=rtx&shop=&category=&currency=&minPrice=&maxPrice=&inStock=&sortBy=&sortOrder=");
 
         var offers = answer.GetProperty("offers");
