@@ -408,7 +408,7 @@ internal static IServiceCollection AddSourceGateway(this IServiceCollection serv
 **Files:**
 - Modify: `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`
 - Create: everything under `src/ShopApiAggregator.Infrastructure/Shops/`: `Shopify/{IShopifyApi,ShopifyJson,ShopifyProduct,ShopifyConnector}.cs` and the response records, and the same for `WooCommerce/`
-- Test: `tests/ShopApiAggregator.Infrastructure.Tests/Shops/{ShopifyConnectorTests,WooCommerceConnectorTests,ShopRegistrationTests}.cs`
+- Test: `tests/ShopApiAggregator.Infrastructure.Tests/Shops/{ShopifyConnectorTests,WooCommerceConnectorTests,ShopRegistrationTests,FakeShop}.cs`
 
 **Interfaces:**
 - Consumes: `IShopConnector`, `AddSourceHttpClient`.
@@ -437,7 +437,7 @@ internal interface IWooCommerceApi
 }
 ```
 
-- [ ] **Step 1: Write the failing connector tests** with these answers.
+- [x] **Step 1: Write the failing connector tests** with these answers.
 
 Shopify, address `https://elitehubs.com/`, currency `INR`:
 ```json
@@ -462,16 +462,18 @@ WooCommerce, address `https://kryptronix.in/`:
 | `SearchAsync_UnexpectedJson_Throws` | `{}` for Shopify, `{"code":"error"}` for WooCommerce |
 | `SearchAsync_SpecialCharacters_AreEncoded` | Searching `rtx 5070 & ü+` sends it as `rtx%205070%20%26%20%C3%BC%2B`, in `q` and in `search` |
 
-- [ ] **Step 2: Write the failing registration tests.** `AddShops_SecondShopifyShopInSettings_RegistersBoth` needs only settings. `AddShops_InvalidSettings_ThrowsNamingTheProblem` covers a missing name, kind or address, a Shopify shop without currency, two shops whose names differ only in case, a shop named `Frankfurter`, and no shops at all.
-- [ ] **Step 3: Run the Infrastructure tests.** Expected: build error.
-- [ ] **Step 4: Implement.**
+- [x] **Step 2: Write the failing registration tests.** `AddShops_SecondShopifyShopInSettings_RegistersBoth` needs only settings. `AddShops_InvalidSettings_ThrowsNamingTheProblem` covers a missing name, kind or address, a Shopify shop without currency, two shops whose names differ only in case, a shop named `Frankfurter`, an unknown kind, an unreadable or incomplete address, a currency that isn't three letters, and no shops at all.
+- [x] **Step 3: Run the Infrastructure tests.** Expected: build error.
+- [x] **Step 4: Implement.**
   - One `JsonSerializerContext` per kind, with `JsonSerializerDefaults.Web`, `RespectNullableAnnotations` and `RespectRequiredConstructorParameters`, so missing fields are errors.
   - Products are read as `JsonElement` and converted one at a time by the shared `ProductReader`, which skips and logs unreadable products and those with a price of zero or less.
+  - Log each skipped product with its position, the shop and the reason (`LogProductSkipped`).
   - Connectors are singletons that take a new client from `IHttpClientFactory` for every search.
   - The shops are read directly from the configuration, not through options: each shop needs its own HTTP client, which must be registered before options can be read.
+  - Read each shop's section on its own. Reading the list at once silently drops a shop with an unreadable value.
   - `AddShops` checks the settings at registration and throws `InvalidOperationException` naming the shop and the problem.
-- [ ] **Step 5: Run the tests.** Expected: PASS.
-- [ ] **Step 6: Commit** `Add Shopify and WooCommerce connectors`
+- [x] **Step 5: Run the tests.** Expected: PASS.
+- [x] **Step 6: Commit** `Add Shopify and WooCommerce connectors`
 
 ---
 
@@ -479,7 +481,7 @@ WooCommerce, address `https://kryptronix.in/`:
 
 **Files:**
 - Create: `src/ShopApiAggregator.Infrastructure/ExchangeRates/ExchangeRateSettings.cs`, `ExchangeRates/Frankfurter/{IFrankfurterApi,FrankfurterJson,FrankfurterRate,FrankfurterCurrency,FrankfurterSource}.cs`, `InfrastructureRegistration.cs`
-- Modify: `src/ShopApiAggregator.Api/appsettings.json`
+- Modify: `src/ShopApiAggregator.Api/appsettings.json`, and `Shops/ShopRegistration.cs`, which uses the name from `FrankfurterSource` instead of its own constant
 - Test: `tests/ShopApiAggregator.Infrastructure.Tests/ExchangeRates/FrankfurterSourceTests.cs`, `InfrastructureRegistrationTests.cs`
 
 **Interfaces:**
