@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using ShopApiAggregator.Application;
 
 namespace ShopApiAggregator.Api.Auth;
 
@@ -32,27 +31,12 @@ internal static class AuthRegistration
     private static void AddAuthSettings(this IServiceCollection services) =>
         services.AddOptions<AuthSettings>()
             .BindConfiguration(AuthSettings.SectionName)
-            .ValidateText(nameof(AuthSettings.Issuer), auth => auth.Issuer)
-            .ValidateText(nameof(AuthSettings.Audience), auth => auth.Audience)
-            .ValidateText(nameof(AuthSettings.Username), auth => auth.Username)
-            .ValidateText(nameof(AuthSettings.Password), auth => auth.Password)
-            .ValidatePositive(
-                $"{AuthSettings.SectionName}:{nameof(AuthSettings.TokenLifetime)}", auth => auth.TokenLifetime)
+            .ValidateDataAnnotations()
             .Validate<IHostEnvironment>(
                 (auth, environment) => IsSafeKey(auth.SigningKey, environment),
                 $"{AuthSettings.SectionName}:{nameof(AuthSettings.SigningKey)} must have at least "
                 + $"{AuthSettings.MinSigningKeyBytes} bytes. Only Development works without a key.")
             .ValidateOnStart();
-
-    /// <summary>Requires a setting to contain text.</summary>
-    /// <param name="builder">The settings to check.</param>
-    /// <param name="name">The name of the setting.</param>
-    /// <param name="read">Reads the setting.</param>
-    /// <returns>The same builder.</returns>
-    private static OptionsBuilder<AuthSettings> ValidateText(
-        this OptionsBuilder<AuthSettings> builder, string name, Func<AuthSettings, string> read) =>
-        builder.Validate(
-            auth => !string.IsNullOrWhiteSpace(read(auth)), $"{AuthSettings.SectionName}:{name} must not be empty.");
 
     /// <summary>Checks the signing key.</summary>
     /// <param name="key">The key.</param>

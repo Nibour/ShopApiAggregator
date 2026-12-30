@@ -112,11 +112,11 @@ public class AuthTests
     }
 
     [Test]
-    [Arguments("Username", null)]
-    [Arguments("Password", null)]
-    [Arguments("SigningKey", null)]
-    [Arguments("SigningKey", "only-31-bytes-0123456789abcdefg")]
-    public async Task Start_ProductionWithoutKeyOrUser_Fails(string setting, string? value)
+    [Arguments("Username", null, "The Username field is required")]
+    [Arguments("Password", null, "The Password field is required")]
+    [Arguments("SigningKey", null, "Auth:SigningKey must have at least 32 bytes")]
+    [Arguments("SigningKey", "only-31-bytes-0123456789abcdefg", "Auth:SigningKey must have at least 32 bytes")]
+    public async Task Start_ProductionWithoutKeyOrUser_Fails(string setting, string? value, string problem)
     {
         var settings = CreateProductionSettings();
         settings.Remove($"Auth:{setting}");
@@ -129,7 +129,7 @@ public class AuthTests
 
         var exception = await Assert.That(() => { factory.CreateClient(); }).Throws<OptionsValidationException>();
 
-        await Assert.That(exception?.Message).Contains($"Auth:{setting}");
+        await Assert.That(exception?.Message).Contains(problem);
     }
 
     [Test]
@@ -145,11 +145,11 @@ public class AuthTests
     }
 
     [Test]
-    [Arguments("SigningKey", "too short")]
-    [Arguments("TokenLifetime", "00:00:00")]
-    [Arguments("Issuer", "")]
-    [Arguments("Audience", "")]
-    public async Task Start_WrongSetting_Fails(string setting, string value)
+    [Arguments("SigningKey", "too short", "Auth:SigningKey must have at least 32 bytes")]
+    [Arguments("TokenLifetime", "00:00:00", "TokenLifetime must be above zero")]
+    [Arguments("Issuer", "", "The Issuer field is required")]
+    [Arguments("Audience", " ", "The Audience field is required")]
+    public async Task Start_WrongSetting_Fails(string setting, string value, string problem)
     {
         await using var factory = new ApiFactory
         {
@@ -158,7 +158,7 @@ public class AuthTests
 
         var exception = await Assert.That(() => { factory.CreateClient(); }).Throws<OptionsValidationException>();
 
-        await Assert.That(exception?.Message).Contains($"Auth:{setting}");
+        await Assert.That(exception?.Message).Contains(problem);
     }
 
     [Test]
