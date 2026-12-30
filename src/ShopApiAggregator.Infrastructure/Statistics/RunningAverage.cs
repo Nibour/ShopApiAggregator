@@ -4,19 +4,19 @@ namespace ShopApiAggregator.Infrastructure.Statistics;
 internal sealed class RunningAverage
 {
     /// <summary>All response times added together.</summary>
-    private TimeSpan _total;
+    private TimeSpan total;
 
     /// <summary>Gets the number of requests.</summary>
     public long Requests { get; private set; }
 
     /// <summary>Gets the average in milliseconds, or <see langword="null"/> without requests.</summary>
-    public double? Milliseconds => Requests == 0 ? null : _total.TotalMilliseconds / Requests;
+    public double? Milliseconds => Requests == 0 ? null : total.TotalMilliseconds / Requests;
 
     /// <summary>Adds a request.</summary>
     /// <param name="duration">How long it took.</param>
     public void Add(TimeSpan duration)
     {
-        _total += duration;
+        total += duration;
         Requests++;
     }
 
@@ -24,7 +24,7 @@ internal sealed class RunningAverage
     /// <param name="duration">How long it took.</param>
     public void Remove(TimeSpan duration)
     {
-        _total -= duration;
+        total -= duration;
         Requests--;
     }
 }

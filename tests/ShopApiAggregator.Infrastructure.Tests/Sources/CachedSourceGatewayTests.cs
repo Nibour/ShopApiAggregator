@@ -21,24 +21,24 @@ public class CachedSourceGatewayTests : IAsyncDisposable
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
-    private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
-    private readonly ServiceProvider _provider;
-    private readonly ISourceGateway _gateway;
-    private readonly MetricCollector<long> _results;
-    private int _fetches;
+    private readonly FakeTimeProvider clock = new(new DateTimeOffset(2026, 12, 30, 12, 0, 0, TimeSpan.Zero));
+    private readonly ServiceProvider provider;
+    private readonly ISourceGateway gateway;
+    private readonly MetricCollector<long> results;
+    private int fetches;
 
     public CachedSourceGatewayTests()
     {
-        _provider = CreateProvider();
-        _gateway = _provider.GetRequiredService<ISourceGateway>();
-        _results = new MetricCollector<long>(
-            _provider.GetRequiredService<IMeterFactory>(), SourceMetrics.MeterName, "nibour.offers.source_results");
+        provider = CreateProvider();
+        gateway = provider.GetRequiredService<ISourceGateway>();
+        results = new MetricCollector<long>(
+            provider.GetRequiredService<IMeterFactory>(), SourceMetrics.MeterName, "nibour.offers.source_results");
     }
 
     public async ValueTask DisposeAsync()
     {
-        _results.Dispose();
-        await _provider.DisposeAsync();
+        results.Dispose();
+        await provider.DisposeAsync();
     }
 
     [Test]
@@ -49,7 +49,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
 
         await Assert.That(first).IsEqualTo("value");
         await Assert.That(second).IsEqualTo("value");
-        await Assert.That(_fetches).IsEqualTo(1);
+        await Assert.That(fetches).IsEqualTo(1);
         await AssertResultsAsync("fetched", "cached");
     }
 
@@ -67,13 +67,13 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     {
         await GetAsync("key", "value");
 
-        _clock.Advance(TimeSpan.FromMinutes(9));
+        clock.Advance(TimeSpan.FromMinutes(9));
         await GetAsync("key", "value");
-        await Assert.That(_fetches).IsEqualTo(1);
+        await Assert.That(fetches).IsEqualTo(1);
 
-        _clock.Advance(TimeSpan.FromMinutes(2));
+        clock.Advance(TimeSpan.FromMinutes(2));
         await GetAsync("key", "value");
-        await Assert.That(_fetches).IsEqualTo(2);
+        await Assert.That(fetches).IsEqualTo(2);
     }
 
     [Test]
@@ -87,7 +87,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         await Assert.That(await GetTwiceAsync("offers", offers)).IsSameReferenceAs(offers);
         await Assert.That(await GetTwiceAsync("currencies", currencies)).IsSameReferenceAs(currencies);
         await Assert.That(await GetTwiceAsync("rates", rates)).IsSameReferenceAs(rates);
-        await Assert.That(_fetches).IsEqualTo(3);
+        await Assert.That(fetches).IsEqualTo(3);
     }
 
     [Test]
@@ -100,7 +100,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         var values = await Task.WhenAll(calls);
 
         await Assert.That(values.All(value => value == "value")).IsTrue();
-        await Assert.That(_fetches).IsEqualTo(1);
+        await Assert.That(fetches).IsEqualTo(1);
         await AssertResultsAsync(["fetched", .. Enumerable.Repeat("cached", 19)]);
     }
 
@@ -112,7 +112,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
 
         await Assert.That(failed).IsNull();
         await Assert.That(paused).IsNull();
-        await Assert.That(_fetches).IsEqualTo(1);
+        await Assert.That(fetches).IsEqualTo(1);
         await AssertResultsAsync("unavailable", "unavailable");
         var warning = Logs.Single(log => log.Level >= LogLevel.Warning);
         await Assert.That(warning.Message).Contains("Shop");
@@ -154,7 +154,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     {
         await FailAsync("key");
 
-        _clock.Advance(TimeSpan.FromMinutes(1));
+        clock.Advance(TimeSpan.FromMinutes(1));
 
         await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
     }
@@ -168,9 +168,9 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         });
 
         await Assert.That(answer).IsNull();
-        _clock.Advance(TimeSpan.FromSeconds(299));
+        clock.Advance(TimeSpan.FromSeconds(299));
         await Assert.That(await GetAsync("key", "value")).IsNull();
-        _clock.Advance(TimeSpan.FromSeconds(1));
+        clock.Advance(TimeSpan.FromSeconds(1));
         await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
     }
 
@@ -210,7 +210,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         answer.SetResult("value");
 
         await Assert.That(await second).IsEqualTo("value");
-        await Assert.That(_fetches).IsEqualTo(1);
+        await Assert.That(fetches).IsEqualTo(1);
         await AssertResultsAsync("fetched", "cached");
         await Assert.That(await GetAsync("other key", "not paused")).IsEqualTo("not paused");
     }
@@ -245,14 +245,14 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     [Test]
     public async Task GetAsync_FetchCancelledByCaller_DoesNotPause()
     {
-        var pause = _provider.GetRequiredService<SourcePause>();
-        var gateway = new CachedSourceGateway(
+        var pause = provider.GetRequiredService<SourcePause>();
+        var uncachedGateway = new CachedSourceGateway(
             new PassThroughCache(),
             pause,
-            _provider.GetRequiredService<SourceMetrics>(),
-            _provider.GetRequiredService<ILogger<CachedSourceGateway>>());
+            provider.GetRequiredService<SourceMetrics>(),
+            provider.GetRequiredService<ILogger<CachedSourceGateway>>());
         using var leaving = new CancellationTokenSource();
-        var call = gateway.GetAsync(
+        var call = uncachedGateway.GetAsync(
             "Shop", "key", Lifetime, token => new TaskCompletionSource<string>().Task.WaitAsync(token), leaving.Token);
 
         await leaving.CancelAsync();
@@ -266,41 +266,41 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     [Test]
     public async Task GetAsync_ManyKeys_StaysWithinSizeLimit()
     {
-        await using var provider = CreateProvider(("Cache:SizeLimitBytes", "20000"));
-        var gateway = provider.GetRequiredService<ISourceGateway>();
+        await using var smallProvider = CreateProvider(("Cache:SizeLimitBytes", "20000"));
+        var smallGateway = smallProvider.GetRequiredService<ISourceGateway>();
 
         for (var key = 0; key < 200; key++)
         {
-            await gateway.GetAsync(
+            await smallGateway.GetAsync(
                 "Shop", $"key {key}", Lifetime, _ => Task.FromResult(new string('a', 1_000)), CancellationToken.None);
         }
 
-        var cache = (MemoryCache)provider.GetRequiredService<IMemoryCache>();
+        var cache = (MemoryCache)smallProvider.GetRequiredService<IMemoryCache>();
         await Assert.That(cache.Count).IsBetween(1, 24);
     }
 
     [Test]
     public async Task AddSourceGateway_NoSettings_UsesDefaultSize()
     {
-        await Assert.That(_provider.GetRequiredService<IOptions<CacheSizeSettings>>().Value)
+        await Assert.That(provider.GetRequiredService<IOptions<CacheSizeSettings>>().Value)
             .IsEqualTo(new CacheSizeSettings { SizeLimitBytes = 52_428_800 });
     }
 
     [Test]
     public async Task AddSourceGateway_SizeNotPositive_FailsAtStartupNamingTheSetting()
     {
-        await using var provider = CreateProvider(("Cache:SizeLimitBytes", "0"));
-        var startupCheck = provider.GetRequiredService<IStartupValidator>();
+        await using var invalidProvider = CreateProvider(("Cache:SizeLimitBytes", "0"));
+        var startupCheck = invalidProvider.GetRequiredService<IStartupValidator>();
 
         await Assert.That(startupCheck.Validate)
             .Throws<OptionsValidationException>().WithMessageContaining("Cache:SizeLimitBytes");
     }
 
-    private IReadOnlyList<FakeLogRecord> Logs => _provider.GetFakeLogCollector().GetSnapshot();
+    private IReadOnlyList<FakeLogRecord> Logs => provider.GetFakeLogCollector().GetSnapshot();
 
     private ServiceProvider CreateProvider(params (string Setting, string Value)[] settings) =>
         TestServices.Create(settings)
-            .AddSingleton<TimeProvider>(_clock)
+            .AddSingleton<TimeProvider>(clock)
             .AddLogging(logging => logging.AddFakeLogging())
             .AddSourceHttp()
             .AddSourceGateway()
@@ -336,13 +336,13 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     private Task<T?> FetchAsync<T>(
         string source, string key, Func<CancellationToken, Task<T>> fetch, CancellationToken cancellationToken)
         where T : class =>
-        _gateway.GetAsync(
+        gateway.GetAsync(
             source,
             key,
             Lifetime,
             token =>
             {
-                Interlocked.Increment(ref _fetches);
+                Interlocked.Increment(ref fetches);
 
                 return fetch(token);
             },
@@ -350,10 +350,10 @@ public class CachedSourceGatewayTests : IAsyncDisposable
 
     private async Task AssertResultsAsync(params string[] expected)
     {
-        var results = _results.GetMeasurementSnapshot();
+        var measurements = results.GetMeasurementSnapshot();
 
-        await Assert.That(results.Select(result => result.Tags["nibour.source.result"])).IsEquivalentTo(expected);
-        await Assert.That(results.All(result => (string?)result.Tags["nibour.source.name"] == "Shop")).IsTrue();
-        await Assert.That(results.Sum(result => result.Value)).IsEqualTo(expected.Length);
+        await Assert.That(measurements.Select(result => result.Tags["nibour.source.result"])).IsEquivalentTo(expected);
+        await Assert.That(measurements.All(result => (string?)result.Tags["nibour.source.name"] == "Shop")).IsTrue();
+        await Assert.That(measurements.Sum(result => result.Value)).IsEqualTo(expected.Length);
     }
 }

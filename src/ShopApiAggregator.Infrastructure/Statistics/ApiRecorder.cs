@@ -14,38 +14,38 @@ namespace ShopApiAggregator.Infrastructure.Statistics;
 internal sealed class ApiRecorder(string name, BucketLimits limits, TimeSpan window, TimeProvider time)
 {
     /// <summary>Protects all other fields.</summary>
-    private readonly Lock _lock = new();
+    private readonly Lock gate = new();
 
     /// <summary>All requests since startup.</summary>
-    private readonly RunningAverage _overall = new();
+    private readonly RunningAverage overall = new();
 
     /// <summary>All requests since startup, by bucket.</summary>
-    private readonly SortedDictionary<PerformanceBucket, RunningAverage> _buckets =
+    private readonly SortedDictionary<PerformanceBucket, RunningAverage> buckets =
         new(Enum.GetValues<PerformanceBucket>().ToDictionary(bucket => bucket, _ => new RunningAverage()));
 
     /// <summary>The recent requests, oldest first.</summary>
-    private readonly Queue<(long RecordedAt, TimeSpan Duration)> _recentRequests = new();
+    private readonly Queue<(long RecordedAt, TimeSpan Duration)> recentRequests = new();
 
     /// <summary>The average of the recent requests.</summary>
-    private readonly RunningAverage _recent = new();
+    private readonly RunningAverage recent = new();
 
     /// <summary>The number of failed requests since startup.</summary>
-    private long _failed;
+    private long failedRequests;
 
     /// <summary>Records one request.</summary>
     /// <param name="duration">How long the request took.</param>
     /// <param name="failed">Whether the request failed.</param>
     public void Record(TimeSpan duration, bool failed)
     {
-        lock (_lock)
+        lock (gate)
         {
-            _overall.Add(duration);
-            _buckets[limits.Classify(duration.TotalMilliseconds)].Add(duration);
-            _failed += failed ? 1 : 0;
+            overall.Add(duration);
+            buckets[limits.Classify(duration.TotalMilliseconds)].Add(duration);
+            failedRequests += failed ? 1 : 0;
 
             RemoveOld();
-            _recentRequests.Enqueue((time.GetTimestamp(), duration));
-            _recent.Add(duration);
+            recentRequests.Enqueue((time.GetTimestamp(), duration));
+            recent.Add(duration);
         }
     }
 
@@ -53,13 +53,13 @@ internal sealed class ApiRecorder(string name, BucketLimits limits, TimeSpan win
     /// <returns>The statistics.</returns>
     public ApiStatistics Read()
     {
-        lock (_lock)
+        lock (gate)
         {
-            var buckets = _buckets
+            var bucketStatistics = buckets
                 .Select(bucket => new BucketStatistics(bucket.Key, bucket.Value.Requests, bucket.Value.Milliseconds))
                 .ToList();
 
-            return new ApiStatistics(name, _overall.Requests, _failed, _overall.Milliseconds, buckets);
+            return new ApiStatistics(name, overall.Requests, failedRequests, overall.Milliseconds, bucketStatistics);
         }
     }
 
@@ -67,21 +67,21 @@ internal sealed class ApiRecorder(string name, BucketLimits limits, TimeSpan win
     /// <returns>The response times.</returns>
     public PerformanceWindow ReadWindow()
     {
-        lock (_lock)
+        lock (gate)
         {
             RemoveOld();
 
-            return new PerformanceWindow(_overall.Milliseconds, _recent.Milliseconds, _recentRequests.Count);
+            return new PerformanceWindow(overall.Milliseconds, recent.Milliseconds, recentRequests.Count);
         }
     }
 
     /// <summary>Removes the requests that are no longer recent.</summary>
     private void RemoveOld()
     {
-        while (_recentRequests.TryPeek(out var oldest) && time.GetElapsedTime(oldest.RecordedAt) > window)
+        while (recentRequests.TryPeek(out var oldest) && time.GetElapsedTime(oldest.RecordedAt) > window)
         {
-            _recentRequests.Dequeue();
-            _recent.Remove(oldest.Duration);
+            recentRequests.Dequeue();
+            recent.Remove(oldest.Duration);
         }
     }
 }

@@ -9,8 +9,8 @@ namespace ShopApiAggregator.Infrastructure.Tests.Http;
 /// <summary>Sends requests through everything <c>AddSourceHttpClient</c> sets up.</summary>
 internal sealed class TestSourceClient : IAsyncDisposable
 {
-    private readonly List<(Task Sending, CancellationTokenSource Cancel)> _sent = [];
-    private readonly ServiceProvider _provider;
+    private readonly List<(Task Sending, CancellationTokenSource Cancel)> sent = [];
+    private readonly ServiceProvider provider;
 
     public TestSourceClient(
         HttpMessageHandler handler, TimeProvider clock, params (string Setting, string Value)[] settings)
@@ -21,19 +21,19 @@ internal sealed class TestSourceClient : IAsyncDisposable
             .AddSourceHttp();
         services.AddSourceHttpClient("Shop", new Uri("https://shop.test/"))
             .ConfigurePrimaryHttpMessageHandler(() => handler);
-        _provider = services.BuildServiceProvider();
+        provider = services.BuildServiceProvider();
     }
 
-    public ApiStatistics Statistics => _provider.GetRequiredService<IStatisticsStore>().Read().Single();
+    public ApiStatistics Statistics => provider.GetRequiredService<IStatisticsStore>().Read().Single();
 
     /// <summary>Sends a request the way Refit does: it returns as soon as the headers have arrived.</summary>
     public async Task<HttpResponseMessage> SendAsync(CancellationToken cancellationToken = default)
     {
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var sending = _provider.GetRequiredService<IHttpClientFactory>()
+        var sending = provider.GetRequiredService<IHttpClientFactory>()
             .CreateClient("Shop")
             .GetAsync(new Uri("search", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, cancel.Token);
-        _sent.Add((sending, cancel));
+        sent.Add((sending, cancel));
 
         return await sending.WaitAsync(TestGuard.Limit, CancellationToken.None);
     }
@@ -42,13 +42,13 @@ internal sealed class TestSourceClient : IAsyncDisposable
     /// <remarks>The clean-up waits for unfinished requests, which never end while the test's clock stands still.</remarks>
     public async ValueTask DisposeAsync()
     {
-        foreach (var (sending, cancel) in _sent)
+        foreach (var (sending, cancel) in sent)
         {
             await cancel.CancelAsync();
             await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             cancel.Dispose();
         }
 
-        await _provider.DisposeAsync();
+        await provider.DisposeAsync();
     }
 }

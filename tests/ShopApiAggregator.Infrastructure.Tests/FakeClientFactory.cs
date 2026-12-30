@@ -4,27 +4,18 @@ using System.Text;
 namespace ShopApiAggregator.Infrastructure.Tests;
 
 /// <summary>Creates HTTP clients for one source that always gives the same answer.</summary>
-internal sealed class FakeClientFactory : IHttpClientFactory, IDisposable
+internal sealed class FakeClientFactory(string source, string address, string answer) : IHttpClientFactory, IDisposable
 {
-    private readonly string _source;
-    private readonly Uri _address;
-    private readonly FakeHttpHandler _handler;
-
-    public FakeClientFactory(string source, string address, string answer)
+    private readonly FakeHttpHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK)
     {
-        _source = source;
-        _address = new Uri(address);
-        _handler = new FakeHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(answer, Encoding.UTF8, "application/json")
-        });
-    }
+        Content = new StringContent(answer, Encoding.UTF8, "application/json")
+    });
 
-    public string RequestedUrl => _handler.Requests.Single().RequestUri?.AbsoluteUri ?? string.Empty;
+    public string RequestedUrl => handler.Requests.Single().RequestUri?.AbsoluteUri ?? string.Empty;
 
-    public HttpClient CreateClient(string name) => name == _source
-        ? new HttpClient(_handler, disposeHandler: false) { BaseAddress = _address }
+    public HttpClient CreateClient(string name) => name == source
+        ? new HttpClient(handler, disposeHandler: false) { BaseAddress = new Uri(address) }
         : throw new ArgumentException($"Unexpected client '{name}'.", nameof(name));
 
-    public void Dispose() => _handler.Dispose();
+    public void Dispose() => handler.Dispose();
 }

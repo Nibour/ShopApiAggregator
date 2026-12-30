@@ -10,19 +10,19 @@ public sealed class SourceMetrics
     public const string MeterName = "Nibour.ShopApiAggregator.Sources";
 
     /// <summary>The counter.</summary>
-    private readonly Counter<long> _results;
+    private readonly Counter<long> results;
 
     /// <summary>Initializes a new instance of the <see cref="SourceMetrics"/> class.</summary>
     /// <param name="meterFactory">Creates the meter.</param>
     public SourceMetrics(IMeterFactory meterFactory) =>
-        _results = meterFactory.Create(MeterName).CreateCounter<long>(
+        results = meterFactory.Create(MeterName).CreateCounter<long>(
             "nibour.offers.source_results", "{result}", "How each source's data was obtained");
 
     /// <summary>Counts one result.</summary>
     /// <param name="source">The name of the source.</param>
     /// <param name="outcome">How the data was obtained.</param>
     internal void Count(string source, SourceOutcome outcome) =>
-        _results.Add(1, new("nibour.source.name", source), new("nibour.source.result", NameOf(outcome)));
+        results.Add(1, new("nibour.source.name", source), new("nibour.source.result", NameOf(outcome)));
 
     /// <summary>Gets the name an outcome has in the metric.</summary>
     /// <param name="outcome">The outcome.</param>

@@ -7,6 +7,7 @@
 ### Non-Obvious Defaults
 
 - XML doc comments required on all `public` and `protected` members in `src/` (suppressed in `tests/` and `samples/`).
+- Private fields are `camelCase` without an underscore (`slowApis`, not `_slowApis`). If a name is already taken by a parameter or a local variable, choose a clearer name instead of adding `this.`.
 - Avoid `null!` (null-forgiving operator) — fix the nullability flow instead of suppressing the warning.
 
 ### Comments

@@ -10,7 +10,7 @@ public class SourcePauseTests
 {
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);
 
-    private readonly FakeTimeProvider _clock = new();
+    private readonly FakeTimeProvider clock = new();
 
     [Test]
     public async Task IsPaused_NeverPaused_ReturnsFalse()
@@ -40,7 +40,7 @@ public class SourcePauseTests
     [Arguments(-120, 60)]
     public async Task Pause_DateGiven_LastsUntilThenUpToOneHour(int secondsFromNow, int expectedSeconds)
     {
-        var retryAfter = new RetryConditionHeaderValue(_clock.GetUtcNow().AddSeconds(secondsFromNow));
+        var retryAfter = new RetryConditionHeaderValue(clock.GetUtcNow().AddSeconds(secondsFromNow));
 
         await AssertLastsAsync(retryAfter, TimeSpan.FromSeconds(expectedSeconds));
     }
@@ -63,7 +63,7 @@ public class SourcePauseTests
 
         pause.Pause("Shop", retryAfter: null);
 
-        _clock.Advance(TimeSpan.FromMinutes(4));
+        clock.Advance(TimeSpan.FromMinutes(4));
         await Assert.That(pause.IsPaused("Shop")).IsTrue();
     }
 
@@ -74,11 +74,11 @@ public class SourcePauseTests
         var length = pause.Pause("Shop", retryAfter);
 
         await Assert.That(length).IsEqualTo(expected);
-        _clock.Advance(expected - OneSecond);
+        clock.Advance(expected - OneSecond);
         await Assert.That(pause.IsPaused("Shop")).IsTrue();
-        _clock.Advance(OneSecond);
+        clock.Advance(OneSecond);
         await Assert.That(pause.IsPaused("Shop")).IsFalse();
     }
 
-    private SourcePause CreatePause() => new(Options.Create(new HttpSettings()), _clock);
+    private SourcePause CreatePause() => new(Options.Create(new HttpSettings()), clock);
 }

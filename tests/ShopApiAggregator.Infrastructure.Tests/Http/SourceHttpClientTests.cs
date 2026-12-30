@@ -6,13 +6,13 @@ namespace ShopApiAggregator.Infrastructure.Tests.Http;
 
 public class SourceHttpClientTests
 {
-    private readonly TestClock _clock = new();
+    private readonly TestClock clock = new();
 
     [Test]
     public async Task Send_Ok_RecordsOneRequest()
     {
         using var handler = new FakeHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         using var response = await client.SendAsync();
 
@@ -26,10 +26,10 @@ public class SourceHttpClientTests
     public async Task Send_ServerErrorThenOk_RetriesOnce()
     {
         using var handler = AnswerWith(HttpStatusCode.BadGateway, HttpStatusCode.OK);
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
-        await _clock.SkipRetryDelayAsync();
+        await clock.SkipRetryDelayAsync();
         using var response = await sending;
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -41,10 +41,10 @@ public class SourceHttpClientTests
     public async Task Send_ServerErrorTwice_StopsAfterOneRetry()
     {
         using var handler = AnswerWith(HttpStatusCode.BadGateway, HttpStatusCode.BadGateway, HttpStatusCode.OK);
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
-        await _clock.SkipRetryDelayAsync();
+        await clock.SkipRetryDelayAsync();
         using var response = await sending;
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadGateway);
@@ -60,10 +60,10 @@ public class SourceHttpClientTests
             new HttpResponseMessage(HttpStatusCode.OK)
         ]);
         using var handler = new FakeHttpHandler(_ => answers.Dequeue());
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
-        var delay = await _clock.SkipRetryDelayAsync();
+        var delay = await clock.SkipRetryDelayAsync();
         using var response = await sending;
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.OK);
@@ -74,10 +74,10 @@ public class SourceHttpClientTests
     public async Task Send_ConnectionFails_RetriesOnce()
     {
         using var handler = new FakeHttpHandler(_ => throw new HttpRequestException("No connection"));
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
-        await _clock.SkipRetryDelayAsync();
+        await clock.SkipRetryDelayAsync();
 
         await Assert.That(() => sending).Throws<HttpRequestException>();
         await AssertRecordedAsync(client, total: 2, failed: 2);
@@ -89,7 +89,7 @@ public class SourceHttpClientTests
     public async Task Send_ClientError_IsNotRetried(HttpStatusCode status)
     {
         using var handler = AnswerWith(status, HttpStatusCode.OK);
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         using var response = await client.SendAsync();
 
@@ -102,14 +102,14 @@ public class SourceHttpClientTests
     public async Task Send_BodyStalls_TimesOutAndCountsFailures()
     {
         using var handler = AnswerWithStalledBody();
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
         await handler.WaitForRequestAsync();
-        _clock.Advance(TimeSpan.FromSeconds(5));
-        await _clock.SkipRetryDelayAsync();
+        clock.Advance(TimeSpan.FromSeconds(5));
+        await clock.SkipRetryDelayAsync();
         await handler.WaitForRequestAsync();
-        _clock.Advance(TimeSpan.FromSeconds(5));
+        clock.Advance(TimeSpan.FromSeconds(5));
 
         await Assert.That(() => sending).Throws<TimeoutRejectedException>();
         await AssertRecordedAsync(client, total: 2, failed: 2);
@@ -120,14 +120,14 @@ public class SourceHttpClientTests
     public async Task Send_TotalTimePasses_StopsDuringTheRetry()
     {
         using var handler = AnswerWithStalledBody();
-        await using var client = new TestSourceClient(handler, _clock, ("Http:TotalTimeout", "00:00:07"));
+        await using var client = new TestSourceClient(handler, clock, ("Http:TotalTimeout", "00:00:07"));
 
         var sending = client.SendAsync();
         await handler.WaitForRequestAsync();
-        _clock.Advance(TimeSpan.FromSeconds(5));
-        var delay = await _clock.SkipRetryDelayAsync();
+        clock.Advance(TimeSpan.FromSeconds(5));
+        var delay = await clock.SkipRetryDelayAsync();
         await handler.WaitForRequestAsync();
-        _clock.Advance(TimeSpan.FromSeconds(2) - delay);
+        clock.Advance(TimeSpan.FromSeconds(2) - delay);
 
         await Assert.That(() => sending).Throws<TimeoutRejectedException>();
         await AssertRecordedAsync(client, total: 2, failed: 2);
@@ -137,7 +137,7 @@ public class SourceHttpClientTests
     public async Task Send_CallerLeaves_RecordsNothing()
     {
         using var handler = AnswerWithStalledBody();
-        await using var client = new TestSourceClient(handler, _clock);
+        await using var client = new TestSourceClient(handler, clock);
         using var caller = new CancellationTokenSource();
 
         var sending = client.SendAsync(caller.Token);
@@ -153,7 +153,7 @@ public class SourceHttpClientTests
     public async Task Send_LimitReached_ThrowsWithoutRequestOrRecord()
     {
         using var handler = new FakeHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        await using var client = new TestSourceClient(handler, _clock, ("Http:RequestsPerMinute", "1"));
+        await using var client = new TestSourceClient(handler, clock, ("Http:RequestsPerMinute", "1"));
         using var first = await client.SendAsync();
 
         await Assert.That(() => client.SendAsync())
@@ -167,10 +167,10 @@ public class SourceHttpClientTests
     public async Task Send_RetryWouldPassTheLimit_IsNotSent()
     {
         using var handler = AnswerWith(HttpStatusCode.BadGateway, HttpStatusCode.OK);
-        await using var client = new TestSourceClient(handler, _clock, ("Http:RequestsPerMinute", "1"));
+        await using var client = new TestSourceClient(handler, clock, ("Http:RequestsPerMinute", "1"));
 
         var sending = client.SendAsync();
-        await _clock.SkipRetryDelayAsync();
+        await clock.SkipRetryDelayAsync();
 
         await Assert.That(() => sending).Throws<RequestLimitReachedException>();
         await Assert.That(handler.Requests.Count).IsEqualTo(1);

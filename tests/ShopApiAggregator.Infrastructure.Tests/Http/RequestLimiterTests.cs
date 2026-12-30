@@ -6,7 +6,7 @@ namespace ShopApiAggregator.Infrastructure.Tests.Http;
 
 public class RequestLimiterTests
 {
-    private readonly FakeTimeProvider _clock = new();
+    private readonly FakeTimeProvider clock = new();
 
     [Test]
     public async Task TryTake_LimitReached_RefusesUntilAMinutePasses()
@@ -17,10 +17,10 @@ public class RequestLimiterTests
         await Assert.That(limiter.TryTake("Shop")).IsFalse();
         await Assert.That(limiter.TryTake("Other")).IsTrue();
 
-        _clock.Advance(TimeSpan.FromSeconds(59));
+        clock.Advance(TimeSpan.FromSeconds(59));
         await Assert.That(limiter.TryTake("Shop")).IsFalse();
 
-        _clock.Advance(TimeSpan.FromSeconds(1));
+        clock.Advance(TimeSpan.FromSeconds(1));
         await Assert.That(limiter.TryTake("Shop")).IsTrue();
     }
 
@@ -29,10 +29,10 @@ public class RequestLimiterTests
     {
         var limiter = CreateLimiter();
         TakeMany(limiter, 10);
-        _clock.Advance(TimeSpan.FromSeconds(40));
+        clock.Advance(TimeSpan.FromSeconds(40));
         TakeMany(limiter, 20);
 
-        _clock.Advance(TimeSpan.FromSeconds(20));
+        clock.Advance(TimeSpan.FromSeconds(20));
 
         await Assert.That(TakeMany(limiter, 30)).IsEqualTo(10);
     }
@@ -50,5 +50,5 @@ public class RequestLimiterTests
     private static int TakeMany(RequestLimiter limiter, int attempts) =>
         Enumerable.Range(0, attempts).Count(_ => limiter.TryTake("Shop"));
 
-    private RequestLimiter CreateLimiter() => new(Options.Create(new HttpSettings { RequestsPerMinute = 30 }), _clock);
+    private RequestLimiter CreateLimiter() => new(Options.Create(new HttpSettings { RequestsPerMinute = 30 }), clock);
 }

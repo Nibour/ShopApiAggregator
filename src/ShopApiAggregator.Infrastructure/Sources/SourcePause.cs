@@ -11,13 +11,13 @@ namespace ShopApiAggregator.Infrastructure.Sources;
 internal sealed class SourcePause(IOptions<HttpSettings> settings, TimeProvider time)
 {
     /// <summary>When the last pause of each source ends.</summary>
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _endBySource = new();
+    private readonly ConcurrentDictionary<string, DateTimeOffset> endBySource = new();
 
     /// <summary>Checks whether a source is paused.</summary>
     /// <param name="source">The name of the source.</param>
     /// <returns><see langword="true"/> if the source must not be called now.</returns>
     public bool IsPaused(string source) =>
-        _endBySource.TryGetValue(source, out var end) && time.GetUtcNow() < end;
+        endBySource.TryGetValue(source, out var end) && time.GetUtcNow() < end;
 
     /// <summary>Pauses a source.</summary>
     /// <param name="source">The name of the source.</param>
@@ -28,7 +28,7 @@ internal sealed class SourcePause(IOptions<HttpSettings> settings, TimeProvider 
     {
         var now = time.GetUtcNow();
         var length = GetLength(retryAfter, now);
-        var end = _endBySource.AddOrUpdate(
+        var end = endBySource.AddOrUpdate(
             source, now + length, (_, current) => current > now + length ? current : now + length);
 
         return end - now;

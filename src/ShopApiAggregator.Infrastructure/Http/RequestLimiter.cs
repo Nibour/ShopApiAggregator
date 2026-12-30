@@ -13,14 +13,14 @@ public sealed class RequestLimiter(IOptions<HttpSettings> settings, TimeProvider
     private static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
 
     /// <summary>When the requests of the last minute were sent, oldest first, for each source.</summary>
-    private readonly ConcurrentDictionary<string, Queue<long>> _sentBySource = new();
+    private readonly ConcurrentDictionary<string, Queue<long>> sentBySource = new();
 
     /// <summary>Asks to send one request, and counts it if that is allowed.</summary>
     /// <param name="source">The name of the source.</param>
     /// <returns><see langword="true"/> if the request may be sent.</returns>
     public bool TryTake(string source)
     {
-        var sent = _sentBySource.GetOrAdd(source, _ => new Queue<long>());
+        var sent = sentBySource.GetOrAdd(source, _ => new Queue<long>());
 
         lock (sent)
         {

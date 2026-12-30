@@ -6,7 +6,7 @@ namespace ShopApiAggregator.Infrastructure.Tests.Statistics;
 
 public class InMemoryStatisticsStoreTests
 {
-    private readonly FakeTimeProvider _clock = new();
+    private readonly FakeTimeProvider clock = new();
 
     [Test]
     public async Task Read_NoRequests_ListsEveryApi()
@@ -91,7 +91,7 @@ public class InMemoryStatisticsStoreTests
         var store = CreateStore("Shop");
 
         store.Record("Shop", TimeSpan.FromMilliseconds(100), failed: false);
-        _clock.Advance(TimeSpan.FromMinutes(6));
+        clock.Advance(TimeSpan.FromMinutes(6));
         store.Record("Shop", TimeSpan.FromMilliseconds(300), failed: false);
 
         await Assert.That(store.ReadWindow("Shop")).IsEqualTo(new PerformanceWindow(200, 300, 1));
@@ -103,7 +103,7 @@ public class InMemoryStatisticsStoreTests
         var store = CreateStore("Shop");
 
         store.Record("Shop", TimeSpan.FromMilliseconds(100), failed: false);
-        _clock.Advance(TimeSpan.FromMinutes(6));
+        clock.Advance(TimeSpan.FromMinutes(6));
 
         await Assert.That(store.ReadWindow("Shop")).IsEqualTo(new PerformanceWindow(100, null, 0));
     }
@@ -117,5 +117,5 @@ public class InMemoryStatisticsStoreTests
     }
 
     private InMemoryStatisticsStore CreateStore(params string[] apis) =>
-        new(apis, new BucketLimits(100, 200), TimeSpan.FromMinutes(5), _clock);
+        new(apis, new BucketLimits(100, 200), TimeSpan.FromMinutes(5), clock);
 }
