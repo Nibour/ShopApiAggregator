@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `CLAUDE.md` applies to all code. Most easily missed: no comments inside member bodies, XML docs on private and internal members too, no `null!`, logging only through `LoggerMessage`, records for data, `CancellationToken` on every async endpoint.
-- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).Validate(…).ValidateOnStart()`, and `IOptions<T>` where they are used. Error messages name the setting, such as `Cache:ShopResults`. Checks that several settings share, such as `ValidatePositive`, are written once, in `src/ShopApiAggregator.Application/SettingsValidation.cs`. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
+- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).ValidateDataAnnotations().ValidateOnStart()`, and `IOptions<T>` where they are used. Rules about one setting are attributes on its property: `[Required]`, and our own `[Positive]` and `[WebAddress]` in `src/ShopApiAggregator.Application/Settings/`. Rules that compare settings, need more context or explain the format stay in the registration as `.Validate(…)`. Error messages name the setting. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
 - **All log messages live in one file,** `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`: a `private const string` for the text and a `LoggerMessage` extension method on `ILogger`. Code calls `logger.LogSourceFailed(…)`, so classes that log don't need to be `partial`. Each task adds the messages it uses.
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
@@ -56,7 +56,8 @@ src/ShopApiAggregator.Application/
   Offers/        OfferQuery, OfferSort, OfferSearch, SearchText
   Currencies/    CurrencyCatalog
   Statistics/    IStatisticsStore
-  ApplicationRegistration, SettingsValidation
+  Settings/      PositiveAttribute, WebAddressAttribute
+  ApplicationRegistration
 src/ShopApiAggregator.Infrastructure/
   Logging/       LogTemplates
   Http/          HttpSettings, CallerTokenHandler, RequestLimiter, RequestLimitHandler, SourceName,
@@ -674,3 +675,5 @@ The review of the whole project found nothing critical or important, and seven s
 - [x] The README names the right SDK versions and explains how times are written.
 
 The project owner also asked for enums instead of text in `OfferRequest`: `OfferSort` and .NET's own `ListSortDirection`. ASP.NET Core reads enums case-sensitively, so the values are now `Price` and `Descending` instead of `price` and `desc`. The statistics return `PerformanceBucket` the same way: `Fast`, `Average` and `Slow`.
+
+The checks of single settings are now attributes on the settings classes. `[Positive]` and `[WebAddress]` replace `ValidatePositive` and `IsWebAddress` from `SettingsValidation.cs`, which the tasks above still mention, and `[Required]` replaces `ValidateText`. The shops are not read through the options pattern, so they call `WebAddressAttribute.IsWebAddress` directly.
