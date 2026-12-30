@@ -1,0 +1,15 @@
+# ShopApiAggregator.Domain
+
+The rules of the application: what an offer is, how prices are converted, and when an external API counts as slow. There is no HTTP, cache or configuration here, so every rule can be tested on its own.
+
+**References:** nothing, neither another project nor a package.
+
+| Folder | Contains |
+|---|---|
+| `Offers` | `Offer`, the same offer with a converted price (`PricedOffer`), and `Shop` |
+| `Currencies` | `Currency`, and `ExchangeRates`, which converts and rounds prices |
+| `Statistics` | `BucketLimits` decides whether a request was fast, average or slow. `AnomalyRule` decides whether an API has become unusually slow. The other types hold the numbers. |
+
+**Start reading at** [ExchangeRates.cs](Currencies/ExchangeRates.cs).
+
+[Back to the main README](../../README.md)

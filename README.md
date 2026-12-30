@@ -11,7 +11,7 @@ It uses four external APIs, none of which needs a key:
 | [Kryptronix](https://kryptronix.in/) (India, WooCommerce) | Offers |
 | [Frankfurter](https://frankfurter.dev/) | Exchange rates and currencies |
 
-**Contents:** [Quick start](#quick-start) · [Endpoints](#endpoints) · [How it works](#how-it-works) · [Settings](#settings) · [Adding a shop](#adding-a-shop) · [Tests](#tests) · [Known limits](#known-limits)
+**Contents:** [Quick start](#quick-start) · [Endpoints](#endpoints) · [How it works](#how-it-works) · [Projects](#projects) · [Settings](#settings) · [Adding a shop](#adding-a-shop) · [Tests](#tests) · [Known limits](#known-limits)
 
 ## Quick start
 
@@ -225,6 +225,18 @@ The fallback is to answer with what is available: results that are still in the 
 
 The reasons behind the design are described in more detail in the [design document](docs/superpowers/specs/2026-12-30-shop-offers-aggregator-design.md).
 
+## Projects
+
+Each project has a short README about its purpose, its folders and where to start reading:
+
+| Project | Purpose |
+|---|---|
+| [Api](src/ShopApiAggregator.Api/README.md) | Endpoints, checks and login. This is the one to start. |
+| [Application](src/ShopApiAggregator.Application/README.md) | The search, and the interfaces it needs |
+| [Domain](src/ShopApiAggregator.Domain/README.md) | Offers, price conversion and the statistics rules |
+| [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries and statistics |
+| [Tests](tests/README.md) | One test project for each of the four |
+
 ## Settings
 
 The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.json). Each can be replaced by an environment variable with two underscores between the parts, such as `Http__RequestsPerMinute=10`. Times are written as `hh:mm:ss`; a number alone means days. Wrong settings stop the application at startup with a message that names the setting.
@@ -285,7 +297,7 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 dotnet test --solution ShopApiAggregator.slnx
 ```
 
-The tests never call a real API and don't wait for real time to pass. They cover each layer on its own, and the whole application with stand-ins for the external APIs.
+The tests never call a real API and don't wait for real time to pass. They cover each layer on its own, and the whole application with stand-ins for the external APIs. [More about the tests](tests/README.md)
 
 ## Known limits
 

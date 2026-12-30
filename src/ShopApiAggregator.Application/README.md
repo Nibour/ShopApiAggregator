@@ -1,0 +1,27 @@
+# ShopApiAggregator.Application
+
+What the application does: it searches the shops, combines and sorts their offers, and knows which currencies can be chosen. It also defines the interfaces it needs from the outside world, without knowing how they work.
+
+**References:** [Domain](../ShopApiAggregator.Domain/README.md), and one Microsoft package for reading settings.
+
+| Folder | Contains |
+|---|---|
+| `Offers` | `OfferSearch`, the heart of the application: asks all shops at once, then converts, filters and sorts. `OfferQuery` describes a search. |
+| `Currencies` | `CurrencyCatalog`, the currencies that can be chosen |
+| `Sources` | The interfaces for the external APIs, and how long their data is kept |
+| `Statistics` | The interface for the request statistics |
+
+These interfaces are implemented in [Infrastructure](../ShopApiAggregator.Infrastructure/README.md):
+
+| Interface | Purpose |
+|---|---|
+| `IShopConnector` | Searches one shop |
+| `IExchangeRateSource` | Gets the exchange rates and currencies |
+| `ISourceGateway` | The single way to get data from an external API: from the cache if possible, and not while the API is paused |
+| `IStatisticsStore` | Records requests and reads the statistics |
+
+`AddApplication()` registers everything. `SettingsValidation` holds the settings checks that several projects share.
+
+**Start reading at** [OfferSearch.cs](Offers/OfferSearch.cs).
+
+[Back to the main README](../../README.md)
