@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using ShopApiAggregator.Application.Settings;
 
 namespace ShopApiAggregator.Api.Auth;
 
@@ -30,14 +31,11 @@ internal static class AuthRegistration
     /// <summary>Adds the settings, and stops the application at startup if they are wrong.</summary>
     /// <param name="services">The services to add to.</param>
     private static void AddAuthSettings(this IServiceCollection services) =>
-        services.AddOptions<AuthSettings>()
-            .BindConfiguration(AuthSettings.SectionName)
-            .ValidateDataAnnotations()
+        services.AddSettings<AuthSettings>()
             .Validate<IHostEnvironment>(
                 (auth, environment) => IsSafeKey(auth.SigningKey, environment),
                 $"{AuthSettings.SectionName}:{nameof(AuthSettings.SigningKey)} must have at least "
-                + $"{AuthSettings.MinSigningKeyBytes} bytes. Only Development works without a key.")
-            .ValidateOnStart();
+                + $"{AuthSettings.MinSigningKeyBytes} bytes. Only Development works without a key.");
 
     /// <summary>Checks the signing key.</summary>
     /// <param name="key">The key.</param>

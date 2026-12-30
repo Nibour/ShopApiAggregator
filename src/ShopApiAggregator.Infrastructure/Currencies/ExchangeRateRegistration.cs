@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Infrastructure.Currencies.Frankfurter;
 using ShopApiAggregator.Infrastructure.Http;
@@ -14,10 +15,7 @@ internal static class ExchangeRateRegistration
     /// <returns>The same services.</returns>
     public static IServiceCollection AddExchangeRates(this IServiceCollection services)
     {
-        services.AddOptions<ExchangeRateSettings>()
-            .BindConfiguration(ExchangeRateSettings.SectionName)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+        services.AddSettings<ExchangeRateSettings>();
         services.AddSourceHttpClient(
             FrankfurterSource.ApiName,
             provider => provider.GetRequiredService<IOptions<ExchangeRateSettings>>().Value.Address);

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - `CLAUDE.md` applies to all code. Most easily missed: no comments inside member bodies, XML docs on private and internal members too, no `null!`, logging only through `LoggerMessage`, records for data, `CancellationToken` on every async endpoint.
-- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` constant, `AddOptions<T>().BindConfiguration(…).ValidateDataAnnotations().ValidateOnStart()`, and `IOptions<T>` where they are used. Rules about one setting are attributes on its property: `[Required]`, `[Url]`, and our own `[Positive]` in `src/ShopApiAggregator.Application/Settings/`. Rules that compare settings, need more context or explain the format stay in the registration as `.Validate(…)`. Error messages name the setting. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
+- **Settings use the options pattern.** One record per section with `init` properties and default values, a `SectionName` from the interface `ISettings`, our own `AddSettings<T>()`, which binds the section and checks it at startup, and `IOptions<T>` where they are used. Rules about one setting are attributes on its property: `[Required]`, `[Url]`, and our own `[Positive]` in `src/ShopApiAggregator.Application/Settings/`. Rules that compare settings, need more context or explain the format stay in the registration as `.Validate(…)`. Error messages name the setting. The list of shops is the one exception, explained in Task 7. Each task adds its own section to `src/ShopApiAggregator.Api/appsettings.json`, with the values listed in Task 8.
 - **All log messages live in one file,** `src/ShopApiAggregator.Infrastructure/Logging/LogTemplates.cs`: a `private const string` for the text and a `LoggerMessage` extension method on `ILogger`. Code calls `logger.LogSourceFailed(…)`, so classes that log don't need to be `partial`. Each task adds the messages it uses.
 - Tests: TUnit and NSubstitute, `MethodName_Condition_ExpectedResult`, Arrange / Act / Assert.
 - **No automated test calls a real API or waits for real time.** Fake HTTP answers, and use `FakeTimeProvider`.
@@ -56,7 +56,7 @@ src/ShopApiAggregator.Application/
   Offers/        OfferQuery, OfferSort, OfferSearch, SearchText
   Currencies/    CurrencyCatalog
   Statistics/    IStatisticsStore
-  Settings/      PositiveAttribute
+  Settings/      ISettings, SettingsRegistration, PositiveAttribute
   ApplicationRegistration
 src/ShopApiAggregator.Infrastructure/
   Logging/       LogTemplates
@@ -684,3 +684,5 @@ In Development, [Scalar](https://scalar.com) (`Scalar.AspNetCore` 3.6.0) shows t
 `POST /api/v1/auth/refresh` exchanges a refresh token for new tokens. `RefreshTokenStore` creates the refresh tokens and replaces them, and the design describes the rules. `Auth:TokenLifetime` is now 15 minutes, and `Auth:RefreshTokenLifetime` is 7 days.
 
 `Program.cs` now only starts the application and sets the order of the middleware. `ConfigureServices.AddApiServices` registers the services, and `ConfigureApp` maps the endpoints and the Scalar page, which the tasks above still place in `Program.cs`.
+
+`AddSettings<T>()` registers settings in one call, so the check at startup can't be forgotten. The settings classes name their section through `ISettings`, whose `SectionName` can't be a constant. `ShopSettings` keeps its constant, because the shops are not read through the options pattern.

@@ -3,10 +3,10 @@ using ShopApiAggregator.Application.Settings;
 namespace ShopApiAggregator.Infrastructure.Statistics;
 
 /// <summary>When an external API counts as unusually slow.</summary>
-public sealed record AnomalySettings
+public sealed record AnomalySettings : ISettings
 {
-    /// <summary>The section these settings are read from.</summary>
-    public const string SectionName = "Anomalies";
+    /// <inheritdoc/>
+    public static string SectionName => "Anomalies";
 
     /// <summary>Gets the time between two checks.</summary>
     [Positive]

@@ -3,10 +3,10 @@ using ShopApiAggregator.Application.Settings;
 namespace ShopApiAggregator.Infrastructure.Statistics;
 
 /// <summary>The response times that separate fast, average and slow requests in the statistics.</summary>
-public sealed record StatisticsSettings
+public sealed record StatisticsSettings : ISettings
 {
-    /// <summary>The section these settings are read from.</summary>
-    public const string SectionName = "Statistics";
+    /// <inheritdoc/>
+    public static string SectionName => "Statistics";
 
     /// <summary>Gets the number of milliseconds below which a request is fast.</summary>
     [Positive]

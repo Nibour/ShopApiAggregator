@@ -4,10 +4,10 @@ using ShopApiAggregator.Application.Settings;
 namespace ShopApiAggregator.Api.Auth;
 
 /// <summary>Who can log in, and what the tokens contain.</summary>
-public sealed record AuthSettings
+public sealed record AuthSettings : ISettings
 {
-    /// <summary>The section these settings are read from.</summary>
-    public const string SectionName = "Auth";
+    /// <inheritdoc/>
+    public static string SectionName => "Auth";
 
     /// <summary>The shortest signing key, in bytes, that is safe for the algorithm the tokens use.</summary>
     public const int MinSigningKeyBytes = 32;

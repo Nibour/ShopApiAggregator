@@ -3,10 +3,10 @@ using ShopApiAggregator.Application.Settings;
 namespace ShopApiAggregator.Application.Sources;
 
 /// <summary>How long data from the external APIs may be reused.</summary>
-public sealed record CacheLifetimes
+public sealed record CacheLifetimes : ISettings
 {
-    /// <summary>The section these settings are read from.</summary>
-    public const string SectionName = "Cache";
+    /// <inheritdoc/>
+    public static string SectionName => "Cache";
 
     /// <summary>Gets the lifetime of a shop's offers.</summary>
     [Positive]

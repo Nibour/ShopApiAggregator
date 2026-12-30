@@ -2,6 +2,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Application.Sources;
 
 namespace ShopApiAggregator.Infrastructure.Sources;
@@ -14,10 +15,7 @@ internal static class SourceGatewayRegistration
     /// <returns>The same services.</returns>
     public static IServiceCollection AddSourceGateway(this IServiceCollection services)
     {
-        services.AddOptions<CacheSizeSettings>()
-            .BindConfiguration(CacheSizeSettings.SectionName)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
+        services.AddSettings<CacheSizeSettings>();
         services.AddOptions<MemoryCacheOptions>().Configure<IOptions<CacheSizeSettings>, TimeProvider>(ConfigureMemory);
 
         services.TryAddSingleton(TimeProvider.System);

@@ -3,10 +3,10 @@ using ShopApiAggregator.Application.Settings;
 namespace ShopApiAggregator.Infrastructure.Http;
 
 /// <summary>How the external APIs are called.</summary>
-public sealed record HttpSettings
+public sealed record HttpSettings : ISettings
 {
-    /// <summary>The section these settings are read from.</summary>
-    public const string SectionName = "Http";
+    /// <inheritdoc/>
+    public static string SectionName => "Http";
 
     /// <summary>Gets the longest time one attempt may take, including reading the answer.</summary>
     public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(5);

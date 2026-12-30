@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using ShopApiAggregator.Application.Currencies;
 using ShopApiAggregator.Application.Offers;
+using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Application.Sources;
 
 namespace ShopApiAggregator.Application;
@@ -14,19 +15,10 @@ public static class ApplicationRegistration
     /// <remarks>The interfaces in <see cref="Sources"/> must be registered separately.</remarks>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
-        services.AddCacheLifetimes();
+        services.AddSettings<CacheLifetimes>();
         services.AddTransient<OfferSearch>();
         services.AddTransient<CurrencyCatalog>();
 
         return services;
     }
-
-    /// <summary>Adds the cache lifetimes from the settings.</summary>
-    /// <param name="services">The services to add to.</param>
-    /// <remarks>They are checked at startup, so that a wrong value is noticed before the first search.</remarks>
-    private static void AddCacheLifetimes(this IServiceCollection services) =>
-        services.AddOptions<CacheLifetimes>()
-            .BindConfiguration(CacheLifetimes.SectionName)
-            .ValidateDataAnnotations()
-            .ValidateOnStart();
 }
