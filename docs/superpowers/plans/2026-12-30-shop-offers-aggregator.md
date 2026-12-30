@@ -428,12 +428,12 @@ internal static IServiceCollection AddShops(this IServiceCollection services, IC
 internal interface IShopifyApi
 {
   [Get("/search/suggest.json?resources[type]=product&resources[limit]=10")]
-  Task<ShopifySearchResponse> SearchAsync([AliasAs("q")] string search, CancellationToken cancellationToken);
+  Task<ShopifySearchResponse> SearchProductsAsync([AliasAs("q")] string search, CancellationToken cancellationToken);
 }
 internal interface IWooCommerceApi
 {
   [Get("/wp-json/wc/store/v1/products?per_page=10")]
-  Task<IReadOnlyList<JsonElement>> SearchAsync(string search, CancellationToken cancellationToken);
+  Task<IReadOnlyList<JsonElement>> SearchProductsAsync(string search, CancellationToken cancellationToken);
 }
 ```
 

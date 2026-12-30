@@ -11,5 +11,5 @@ internal interface IWooCommerceApi
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>At most ten products, not yet read, because each may be broken on its own.</returns>
     [Get("/wp-json/wc/store/v1/products?per_page=10")]
-    Task<IReadOnlyList<JsonElement>> SearchAsync(string search, CancellationToken cancellationToken);
+    Task<IReadOnlyList<JsonElement>> SearchProductsAsync(string search, CancellationToken cancellationToken);
 }

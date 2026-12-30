@@ -11,7 +11,7 @@ internal static class OfferEndpoints
     public static void MapOfferEndpoints(this IEndpointRouteBuilder routes) =>
         routes.MapGroup("/offers")
             .WithTags("Offers")
-            .MapGet(string.Empty, SearchAsync)
+            .MapGet(string.Empty, SearchOffersAsync)
             .AddEndpointFilter<OfferRequestFilter>()
             .WithName("SearchOffers")
             .WithSummary("Searches all shops and returns their offers in one list.")
@@ -23,7 +23,7 @@ internal static class OfferEndpoints
     /// <param name="search">Searches the shops.</param>
     /// <param name="cancellationToken">Cancelled when the user leaves.</param>
     /// <returns>The offers.</returns>
-    private static async Task<Ok<OffersResponse>> SearchAsync(
+    private static async Task<Ok<OffersResponse>> SearchOffersAsync(
         [AsParameters] OfferRequest request, OfferSearch search, CancellationToken cancellationToken)
     {
         var offers = await search.SearchAsync(request.ToQuery(), cancellationToken);

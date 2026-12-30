@@ -21,7 +21,7 @@ internal sealed class ShopifyConnector(
     {
         using var client = clients.CreateClient(shop.Name);
         var api = RestService.ForGenerated<IShopifyApi>(client, ShopifyJson.Default);
-        var response = await api.SearchAsync(search, cancellationToken);
+        var response = await api.SearchProductsAsync(search, cancellationToken);
 
         return reader.ReadAll(
             shop.Name, response.Resources.Results.Products, ShopifyJson.Default.ShopifyProduct, ToOffer);

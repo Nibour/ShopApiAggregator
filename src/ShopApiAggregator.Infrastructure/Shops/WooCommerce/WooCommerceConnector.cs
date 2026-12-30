@@ -21,7 +21,7 @@ internal sealed class WooCommerceConnector(
     {
         using var client = clients.CreateClient(shop.Name);
         var api = RestService.ForGenerated<IWooCommerceApi>(client, WooCommerceJson.Default);
-        var products = await api.SearchAsync(search, cancellationToken);
+        var products = await api.SearchProductsAsync(search, cancellationToken);
 
         return reader.ReadAll(shop.Name, products, WooCommerceJson.Default.WooCommerceProduct, ToOffer);
     }

@@ -10,5 +10,5 @@ internal interface IShopifyApi
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>At most ten products.</returns>
     [Get("/search/suggest.json?resources[type]=product&resources[limit]=10")]
-    Task<ShopifySearchResponse> SearchAsync([AliasAs("q")] string search, CancellationToken cancellationToken);
+    Task<ShopifySearchResponse> SearchProductsAsync([AliasAs("q")] string search, CancellationToken cancellationToken);
 }
