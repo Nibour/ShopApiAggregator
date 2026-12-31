@@ -324,7 +324,6 @@ The tests never call a real API and don't wait for real time to pass. They cover
 
 - Each shop returns at most 10 offers per search.
 - The currency of a Shopify shop comes from the settings. If a shop shows visitors from your country another currency, its prices are read wrongly.
-- The answer doesn't say whether a shop was unavailable.
 - There is one user, and no limit on login attempts. A refresh token that is never used stays in memory until it expires.
 - Cache and statistics are kept in memory and are lost on restart. So are refresh tokens.
 - The shops can change or block their public APIs at any time.
