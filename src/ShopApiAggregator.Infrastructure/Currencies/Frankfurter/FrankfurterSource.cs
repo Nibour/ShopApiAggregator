@@ -29,7 +29,7 @@ internal sealed class FrankfurterSource(IFrankfurterApi api) : IExchangeRateSour
 
         foreach (var rate in answer.Where(rate => rate.Rate > 0))
         {
-            rates[rate.Quote.ToUpperInvariant()] = rate.Rate;
+            rates[rate.Quote] = rate.Rate;
         }
 
         return rates.Count > 1
@@ -45,7 +45,7 @@ internal sealed class FrankfurterSource(IFrankfurterApi api) : IExchangeRateSour
         var answer = await api.GetCurrenciesAsync(ApiName, cancellationToken);
         var currencies = answer
             .Where(currency => currency.Type == CurrencyType)
-            .Select(currency => new Currency(currency.IsoCode.ToUpperInvariant(), currency.Name))
+            .Select(currency => new Currency(currency.IsoCode, currency.Name))
             .ToList();
 
         return currencies.Count > 0

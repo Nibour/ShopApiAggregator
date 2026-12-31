@@ -4,8 +4,8 @@ One test project for each project in `src`. They use [TUnit](https://tunit.dev/)
 
 | Project | Tests |
 |---|---|
-| `ShopApiAggregator.Domain.Tests` | The conversion of prices, the calculation of the statistics, and the rule for slow APIs |
-| `ShopApiAggregator.Application.Tests` | Searching, combining, filtering and sorting, the currency list, and recording and checking the statistics, with stand-ins for the gateway and the statistics store |
+| `ShopApiAggregator.Domain.Tests` | Combining, filtering and sorting offers, the conversion of prices, the calculation of the statistics, and the rule for slow APIs |
+| `ShopApiAggregator.Application.Tests` | Searching the shops, the currency list, and recording and checking the statistics, with stand-ins for the gateway and the statistics store |
 | `ShopApiAggregator.Infrastructure.Tests` | Each shop system and Frankfurter with sample answers, and the cache, pause, retry, timeouts, request limit and statistics with a clock the test controls |
 | `ShopApiAggregator.Api.Tests` | The whole application through its endpoints, including login and errors. Only the external APIs are replaced, by `FakeExternalApis`. |
 

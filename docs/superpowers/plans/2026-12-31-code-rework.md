@@ -464,13 +464,13 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
 - Consumes: `IShopRepository` and `IShopConnector` from Task 5.
 - Produces: `OfferQuery` in Domain with the same parameters as today and `IReadOnlyList<PricedOffer> Apply(IEnumerable<IReadOnlyList<Offer>> offersByShop, ExchangeRates rates)`.
 
-- [ ] **Step 1: Move the seven tests about rules** from `OfferSearchTests` to `OfferQueryTests`, as `Apply_…` instead of `SearchAsync_…` and without fakes: `CategoryGiven_MatchesPartOfText`, `PriceRange_IsInclusiveInChosenCurrency`, `OnePriceLimit_DropsUnconvertedOffers`, `InStockGiven_KeepsMatching`, `Relevance_InterleavesShops`, `SortByPrice_PutsMissingPricesLast`, `SortByName_IgnoresCase`. Their data and expected results stay. Write `OfferTests.Constructor_NoPrice_Throws` for prices of 0 and −1, expecting an `ArgumentOutOfRangeException`.
-- [ ] **Step 2: Adapt the other tests.** In `CurrencyCatalogTests`, every code is accepted while the list is unavailable, because Task 7 checks the length of the code, and `eur` needs no list either. The cases for lower-case currency codes from shops and Frankfurter go: the real APIs send upper case, and `ExchangeRates` ignores case.
-- [ ] **Step 3: Run** `dotnet build tests/ShopApiAggregator.Domain.Tests`. Expected: FAIL, `OfferQuery` doesn't exist.
-- [ ] **Step 4: Implement.** `OfferQuery` turns its currency into upper case once. `OfferSearch` only asks the shops and the exchange rates and returns `query.Apply(…)`; it cleans up the search text itself. `ProductReader` skips and logs a product that `Offer` refuses, and still throws a `JsonException` if there are products but none can be read. A product without a price can be read, so it doesn't count for that.
-- [ ] **Step 5: Run** all tests. Expected: PASS.
-- [ ] **Step 6: Update the documents:** combining, filtering and sorting are Domain's.
-- [ ] **Step 7: Stop for the review.** Then commit: `Move the search rules to the domain`
+- [x] **Step 1: Move the seven tests about rules** from `OfferSearchTests` to `OfferQueryTests`, as `Apply_…` instead of `SearchAsync_…` and without fakes: `CategoryGiven_MatchesPartOfText`, `PriceRange_IsInclusiveInChosenCurrency`, `OnePriceLimit_DropsUnconvertedOffers`, `InStockGiven_KeepsMatching`, `Relevance_InterleavesShops`, `SortByPrice_PutsMissingPricesLast`, `SortByName_IgnoresCase`. Their data and expected results stay. Write `OfferTests.Constructor_NoPrice_Throws` for prices of 0 and −1, expecting an `ArgumentOutOfRangeException`.
+- [x] **Step 2: Adapt the other tests.** In `CurrencyCatalogTests`, every code is accepted while the list is unavailable, because Task 7 checks the length of the code, and `eur` needs no list either. The cases for lower-case currency codes from shops and Frankfurter go: the real APIs send upper case, and `ExchangeRates` ignores case.
+- [x] **Step 3: Run** `dotnet build tests/ShopApiAggregator.Domain.Tests`. Expected: FAIL, `OfferQuery` doesn't exist.
+- [x] **Step 4: Implement.** `OfferQuery` turns its currency into upper case once. `OfferSearch` only asks the shops and the exchange rates and returns `query.Apply(…)`; it cleans up the search text itself. `ProductReader` skips and logs a product that `Offer` refuses, and still throws a `JsonException` if there are products but none can be read. A product without a price can be read, so it doesn't count for that.
+- [x] **Step 5: Run** all tests. Expected: PASS.
+- [x] **Step 6: Update the documents:** combining, filtering and sorting are Domain's.
+- [x] **Step 7: Stop for the review.** Then commit: `Move the search rules to the domain`
 
 ### Task 7: Request checks by .NET (points 5, 7)
 

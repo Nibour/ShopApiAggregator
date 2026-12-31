@@ -16,9 +16,6 @@ public sealed class CurrencyCatalog(
     /// <summary>The code of the currency used when the user doesn't choose one.</summary>
     public const string DefaultCode = "EUR";
 
-    /// <summary>The number of letters in a currency code.</summary>
-    private const int CodeLength = 3;
-
     /// <summary>Gets the currencies users can choose.</summary>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The currencies sorted by code, or <see langword="null"/> if the list is unavailable.</returns>
@@ -39,30 +36,18 @@ public sealed class CurrencyCatalog(
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns><see langword="true"/> if the currency can be chosen.</returns>
     /// <remarks>
-    /// Without the list, any code that looks right is accepted: the offers are still useful without converted prices.
+    /// Without the list, every code is accepted: the offers are still useful without converted prices.
     /// The default currency never needs the list.
     /// </remarks>
     public async Task<bool> IsAcceptedAsync(string code, CancellationToken cancellationToken)
     {
-        if (IsSameCode(code, DefaultCode))
+        if (code.Equals(DefaultCode, StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }
 
         var currencies = await GetAsync(cancellationToken);
 
-        return currencies?.Any(currency => IsSameCode(currency.Code, code)) ?? LooksLikeCode(code);
+        return currencies?.Any(currency => currency.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? true;
     }
-
-    /// <summary>Compares two currency codes, ignoring case.</summary>
-    /// <param name="first">The first code.</param>
-    /// <param name="second">The second code.</param>
-    /// <returns><see langword="true"/> if both mean the same currency.</returns>
-    private static bool IsSameCode(string first, string second) =>
-        first.Equals(second, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Checks whether a text has the form of a currency code.</summary>
-    /// <param name="code">The text.</param>
-    /// <returns><see langword="true"/> if it consists of three letters.</returns>
-    private static bool LooksLikeCode(string code) => code.Length == CodeLength && code.All(char.IsAsciiLetter);
 }

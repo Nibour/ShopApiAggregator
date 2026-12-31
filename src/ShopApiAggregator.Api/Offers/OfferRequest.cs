@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using ShopApiAggregator.Application.Currencies;
-using ShopApiAggregator.Application.Offers;
+using ShopApiAggregator.Domain.Offers;
 
 namespace ShopApiAggregator.Api.Offers;
 
@@ -59,8 +59,8 @@ public sealed record OfferRequest
     [Description("The direction to sort in: Ascending (default) or Descending. It has no effect on relevance.")]
     public ListSortDirection? SortOrder { get; init; }
 
-    /// <summary>Gets the code of the chosen currency, or of the default one, in upper case.</summary>
-    internal string CurrencyCode => Clean(Currency)?.ToUpperInvariant() ?? CurrencyCatalog.DefaultCode;
+    /// <summary>Gets the code of the chosen currency, or of the default one.</summary>
+    internal string CurrencyCode => Clean(Currency) ?? CurrencyCatalog.DefaultCode;
 
     /// <summary>Removes surrounding spaces from a parameter.</summary>
     /// <param name="value">The parameter.</param>

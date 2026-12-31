@@ -94,7 +94,7 @@ Loading shop data on a schedule was ruled out: callers can search for anything, 
 
 ```
 src/
-  ShopApiAggregator.Domain/          offers, exchange rates, statistics types and rules
+  ShopApiAggregator.Domain/          offers, exchange rates and statistics, with their rules
   ShopApiAggregator.Application/     use cases, and the interfaces they need
   ShopApiAggregator.Infrastructure/  shop and exchange rate connectors, caching, resilience,
                                      statistics store, anomaly background service

@@ -38,7 +38,7 @@ internal sealed class WooCommerceConnector(IWooCommerceApi api, ProductReader re
                 WebUtility.HtmlDecode(product.Categories.FirstOrDefault()?.Name ?? string.Empty),
                 decimal.Parse(product.Prices.Price, NumberStyles.None, CultureInfo.InvariantCulture)
                     / (decimal)Math.Pow(10, product.Prices.CurrencyMinorUnit),
-                product.Prices.CurrencyCode.ToUpperInvariant(),
+                product.Prices.CurrencyCode,
                 product.IsInStock,
                 new Uri(shop.Website, product.Permalink)));
     }

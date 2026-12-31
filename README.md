@@ -200,7 +200,7 @@ flowchart LR
     Api["<b>Api</b><br/>endpoints, checks, login"] --> Application["<b>Application</b><br/>search, currency list,<br/>statistics"]
     Api -. "registers at startup" .-> Infrastructure
     Infrastructure["<b>Infrastructure</b><br/>shops, exchange rates, cache,<br/>HTTP, statistics store"] --> Application
-    Application --> Domain["<b>Domain</b><br/>offers, conversion,<br/>statistics rules"]
+    Application --> Domain["<b>Domain</b><br/>rules for offers, prices<br/>and statistics"]
 ```
 
 A search asks the shops and the exchange rates at the same time, so it takes as long as the slowest of them, not the sum. Each of them goes through the same steps:
@@ -246,7 +246,7 @@ Each project has a short README about its purpose, its folders and where to star
 |---|---|
 | [Api](src/ShopApiAggregator.Api/README.md) | Endpoints, checks and login. This is the one to start. |
 | [Application](src/ShopApiAggregator.Application/README.md) | The search, the statistics, and the interfaces they need |
-| [Domain](src/ShopApiAggregator.Domain/README.md) | Offers, price conversion and the statistics rules |
+| [Domain](src/ShopApiAggregator.Domain/README.md) | The rules: combining, filtering and sorting offers, converting prices, and the statistics |
 | [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries, and where the statistics are kept |
 | [Tests](tests/README.md) | One test project for each of the four |
 

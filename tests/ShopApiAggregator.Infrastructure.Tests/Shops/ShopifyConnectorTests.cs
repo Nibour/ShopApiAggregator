@@ -76,16 +76,6 @@ public class ShopifyConnectorTests
     }
 
     [Test]
-    public async Task SearchAsync_LowerCaseCurrency_ReturnsUpperCase()
-    {
-        using var shop = new FakeShop(Products);
-
-        var offers = await SearchAsync(shop, currency: "inr");
-
-        await Assert.That(offers.Single().Currency).IsEqualTo("INR");
-    }
-
-    [Test]
     public async Task SearchAsync_NoCurrencyInTheSettings_ThrowsNamingTheShop()
     {
         using var shop = new FakeShop(Products);

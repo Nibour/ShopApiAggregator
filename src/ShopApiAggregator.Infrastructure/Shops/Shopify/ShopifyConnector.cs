@@ -23,7 +23,7 @@ internal sealed class ShopifyConnector(IShopifyApi api, ProductReader reader) : 
     public async Task<IReadOnlyList<Offer>> SearchAsync(
         Shop shop, string search, CancellationToken cancellationToken)
     {
-        var currency = shop.Currency?.ToUpperInvariant()
+        var currency = shop.Currency
             ?? throw new InvalidOperationException($"{shop.Name} needs a currency in the settings.");
         var response = await api.SearchProductsAsync(
             $"{shop.Website.AbsoluteUri.TrimEnd('/')}/search/suggest.json?resources[type]=product&resources[limit]=10",

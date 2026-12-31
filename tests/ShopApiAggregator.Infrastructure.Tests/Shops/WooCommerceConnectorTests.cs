@@ -59,15 +59,14 @@ public class WooCommerceConnectorTests
     }
 
     [Test]
-    public async Task SearchAsync_LowerCaseCurrencyAndEncodedCategory_ReturnsThemReadable()
+    public async Task SearchAsync_EncodedCategory_ReturnsItReadable()
     {
         using var shop = new FakeShop("""
-            [{"name":"Fan","permalink":"https://kryptronix.in/product/fan/","is_in_stock":true,"prices":{"price":"100","currency_code":"inr","currency_minor_unit":2},"categories":[{"name":"Fans &amp; Cooling"}]}]
+            [{"name":"Fan","permalink":"https://kryptronix.in/product/fan/","is_in_stock":true,"prices":{"price":"100","currency_code":"INR","currency_minor_unit":2},"categories":[{"name":"Fans &amp; Cooling"}]}]
             """);
 
         var offer = (await SearchAsync(shop)).Single();
 
-        await Assert.That(offer.Currency).IsEqualTo("INR");
         await Assert.That(offer.Category).IsEqualTo("Fans & Cooling");
     }
 

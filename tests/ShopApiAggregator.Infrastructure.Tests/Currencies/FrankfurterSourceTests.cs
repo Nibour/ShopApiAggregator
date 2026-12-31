@@ -24,7 +24,7 @@ public class FrankfurterSourceTests
     [Test]
     public async Task GetRatesAsync_EuroNotListed_AddsIt()
     {
-        using var api = new FakeApi("""[{"date":"2026-12-29","base":"EUR","quote":"inr","rate":99.73}]""");
+        using var api = new FakeApi("""[{"date":"2026-12-29","base":"EUR","quote":"INR","rate":99.73}]""");
 
         var rates = await CreateSource(api).GetRatesAsync(CancellationToken.None);
 
@@ -58,7 +58,7 @@ public class FrankfurterSourceTests
     public async Task GetCurrenciesAsync_MixedTypes_ReturnsOnlyCurrencies()
     {
         using var api = new FakeApi("""
-            [{"iso_code":"nzd","name":"New Zealand Dollar","type":"currency"},{"iso_code":"BTC","name":"Bitcoin","type":"crypto"},{"iso_code":"XAU","name":"Gold","type":"metal"}]
+            [{"iso_code":"NZD","name":"New Zealand Dollar","type":"currency"},{"iso_code":"BTC","name":"Bitcoin","type":"crypto"},{"iso_code":"XAU","name":"Gold","type":"metal"}]
             """);
 
         var currencies = await CreateSource(api).GetCurrenciesAsync(CancellationToken.None);

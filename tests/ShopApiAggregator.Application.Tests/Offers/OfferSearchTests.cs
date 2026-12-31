@@ -74,11 +74,14 @@ public class OfferSearchTests
     }
 
     [Test]
-    public async Task SearchAsync_AnyShop_IsAskedThroughTheGatewayWithNormalisedText()
+    [Arguments("rtx 5070")]
+    [Arguments(" RTX   5070 ")]
+    [Arguments("Rtx\t5070")]
+    public async Task SearchAsync_ExtraSpacesAndCase_AsksTheGatewayForTheSameText(string search)
     {
         var shop = Shop("A");
 
-        await Create(shop).SearchAsync(Query with { Search = " RTX   5070 " }, CancellationToken.None);
+        await Create(shop).SearchAsync(Query with { Search = search }, CancellationToken.None);
 
         await connector.Received(1).SearchAsync(shop, "rtx 5070", Arg.Any<CancellationToken>());
         await Assert.That(gateway.Calls).IsEquivalentTo(
@@ -123,16 +126,15 @@ public class OfferSearchTests
     }
 
     [Test]
-    [Arguments("EUR", null)]
-    [Arguments("INR", 5000)]
-    public async Task SearchAsync_RatesUnavailable_ConvertsOnlyTheSameCurrency(string currency, int? expected)
+    public async Task SearchAsync_RatesUnavailable_ConvertsOnlyTheSameCurrency()
     {
+        var shop = Shop("A", Offer("A1", price: 5000m, currency: "INR"), Offer("A2", price: 50m, currency: "EUR"));
         rateSource.GetRatesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException());
 
-        var offers = await Create(Shop("A", Offer("A1", price: 5000m)))
-            .SearchAsync(Query with { Currency = currency }, CancellationToken.None);
+        var offers = await Create(shop).SearchAsync(Query, CancellationToken.None);
 
-        await Assert.That(offers.Single().ConvertedPrice).IsEqualTo((decimal?)expected);
+        await Assert.That(offers.Select(offer => offer.ConvertedPrice))
+            .IsEquivalentTo(new decimal?[] { null, 50m }, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -145,105 +147,6 @@ public class OfferSearchTests
 
         await Assert.That(Names(offers)).IsEquivalentTo(["E1"]);
         await connector.DidNotReceive().SearchAsync(other, Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Test]
-    public async Task SearchAsync_CategoryGiven_MatchesPartOfText()
-    {
-        var shop = Shop(
-            "A",
-            Offer("1", category: "Graphic Card"),
-            Offer("2", category: "Graphic Cards"),
-            Offer("3", category: "Nvidia GeForce Graphics Card"),
-            Offer("4", category: "Ready To Ship Gaming"),
-            Offer("5", category: ""));
-
-        var offers = await Create(shop).SearchAsync(Query with { Category = "graphic" }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(["1", "2", "3"]);
-    }
-
-    [Test]
-    public async Task SearchAsync_PriceRange_IsInclusiveInChosenCurrency()
-    {
-        var shop = Shop(
-            "A",
-            Offer("below", price: 999m),
-            Offer("lowest", price: 1000m),
-            Offer("highest", price: 2000m),
-            Offer("above", price: 2001m),
-            Offer("unconverted", price: 15m, currency: "XXX"));
-
-        var offers = await Create(shop).SearchAsync(Query with { MinPrice = 10m, MaxPrice = 20m }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(["lowest", "highest"]);
-    }
-
-    [Test]
-    [Arguments(1, null)]
-    [Arguments(null, 100)]
-    public async Task SearchAsync_OnePriceLimit_DropsUnconvertedOffers(int? minPrice, int? maxPrice)
-    {
-        var shop = Shop("A", Offer("converted", price: 5000m), Offer("unconverted", price: 50m, currency: "XXX"));
-
-        var offers = await Create(shop)
-            .SearchAsync(Query with { MinPrice = minPrice, MaxPrice = maxPrice }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(["converted"]);
-    }
-
-    [Test]
-    [Arguments(true, "in stock")]
-    [Arguments(false, "sold out")]
-    public async Task SearchAsync_InStockGiven_KeepsMatching(bool inStock, string expected)
-    {
-        var shop = Shop("A", Offer("in stock", inStock: true), Offer("sold out", inStock: false));
-
-        var offers = await Create(shop).SearchAsync(Query with { InStock = inStock }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo([expected]);
-    }
-
-    [Test]
-    [Arguments(false)]
-    [Arguments(true)]
-    public async Task SearchAsync_Relevance_InterleavesShops(bool descending)
-    {
-        var search = Create(Shop("A", Offer("A1"), Offer("A2"), Offer("A3")), Shop("B", Offer("B1")));
-
-        var offers = await search.SearchAsync(Query with { Descending = descending }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(["A1", "B1", "A2", "A3"], CollectionOrdering.Matching);
-    }
-
-    [Test]
-    [Arguments(false, new[] { "cheap", "expensive", "unconverted" })]
-    [Arguments(true, new[] { "expensive", "cheap", "unconverted" })]
-    public async Task SearchAsync_SortByPrice_PutsMissingPricesLast(bool descending, string[] expected)
-    {
-        var shop = Shop(
-            "A",
-            Offer("unconverted", price: 1m, currency: "XXX"),
-            Offer("expensive", price: 9000m),
-            Offer("cheap", price: 100m));
-
-        var offers = await Create(shop)
-            .SearchAsync(Query with { SortBy = OfferSort.Price, Descending = descending }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(expected, CollectionOrdering.Matching);
-    }
-
-    [Test]
-    [Arguments(false, new[] { "alpha", "Beta", "gamma" })]
-    [Arguments(true, new[] { "gamma", "Beta", "alpha" })]
-    public async Task SearchAsync_SortByName_IgnoresCase(bool descending, string[] expected)
-    {
-        var shop = Shop("A", Offer("gamma"), Offer("alpha"), Offer("Beta"));
-
-        var offers = await Create(shop)
-            .SearchAsync(Query with { SortBy = OfferSort.Name, Descending = descending }, CancellationToken.None);
-
-        await Assert.That(Names(offers)).IsEquivalentTo(expected, CollectionOrdering.Matching);
     }
 
     [Test]
@@ -264,9 +167,8 @@ public class OfferSearchTests
         await Assert.That(async () => await search).Throws<OperationCanceledException>();
     }
 
-    private static Offer Offer(
-        string name, decimal price = 100m, string currency = "INR", string category = "", bool inStock = true) =>
-        new("Shop", name, category, price, currency, inStock, new Uri("https://shop.test/product"));
+    private static Offer Offer(string name, decimal price = 100m, string currency = "INR") =>
+        new("Shop", name, "Graphic Card", price, currency, InStock: true, new Uri("https://shop.test/product"));
 
     private static IEnumerable<string> Names(IEnumerable<PricedOffer> offers) => offers.Select(offer => offer.Offer.Name);
 

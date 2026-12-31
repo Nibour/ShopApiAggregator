@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Application.Offers;
+namespace ShopApiAggregator.Domain.Offers;
 
 /// <summary>What offers are sorted by.</summary>
 public enum OfferSort

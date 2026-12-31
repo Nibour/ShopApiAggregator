@@ -63,25 +63,23 @@ public class CurrencyCatalogTests
     }
 
     [Test]
-    public async Task IsAcceptedAsync_Euro_IsAcceptedWithoutAskingTheSource()
+    [Arguments("EUR")]
+    [Arguments("eur")]
+    public async Task IsAcceptedAsync_Euro_IsAcceptedWithoutAskingTheSource(string code)
     {
-        var accepted = await catalog.IsAcceptedAsync("EUR", CancellationToken.None);
+        var accepted = await catalog.IsAcceptedAsync(code, CancellationToken.None);
 
         await Assert.That(accepted).IsTrue();
         await Assert.That(gateway.Calls).IsEmpty();
     }
 
     [Test]
-    [Arguments("ABC", true)]
-    [Arguments("AB1", false)]
-    [Arguments("AB", false)]
-    [Arguments("ABCD", false)]
-    public async Task IsAcceptedAsync_ListUnavailable_AcceptsAnyThreeLetters(string code, bool expected)
+    public async Task IsAcceptedAsync_ListUnavailable_AcceptsEveryCode()
     {
         source.GetCurrenciesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException());
 
-        var accepted = await catalog.IsAcceptedAsync(code, CancellationToken.None);
+        var accepted = await catalog.IsAcceptedAsync("XXX", CancellationToken.None);
 
-        await Assert.That(accepted).IsEqualTo(expected);
+        await Assert.That(accepted).IsTrue();
     }
 }
