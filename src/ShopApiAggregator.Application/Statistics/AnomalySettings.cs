@@ -1,6 +1,6 @@
 using ShopApiAggregator.Application.Settings;
 
-namespace ShopApiAggregator.Infrastructure.Statistics;
+namespace ShopApiAggregator.Application.Statistics;
 
 /// <summary>When an external API counts as unusually slow.</summary>
 public sealed record AnomalySettings : ISettings

@@ -222,9 +222,9 @@ Today the store in memory also holds the rules, so another kind of storage would
 - Application: create `Statistics/StatisticsRecorder.cs`, `Statistics/StatisticsReport.cs`; modify `Statistics/IStatisticsStore.cs`, `ApplicationRegistration.cs`, the project file (package `Microsoft.Extensions.Logging.Abstractions` 10.0.16)
 - Move from Infrastructure to the same folder in Application: `Statistics/AnomalyMonitor.cs`, `Statistics/AnomalySettings.cs`, `Statistics/StatisticsSettings.cs`, `Logging/LogTemplates.cs`
 - Infrastructure: modify `Statistics/InMemoryStatisticsStore.cs`, `Statistics/AnomalyService.cs`, `Statistics/StatisticsRegistration.cs`, `Http/StatisticsHandler.cs`, `Http/SourceHttpClientRegistration.cs`; delete `Statistics/ApiRecorder.cs`, `Statistics/RunningAverage.cs`, `Http/SourceName.cs`
-- Api: modify `Statistics/StatisticsEndpoints.cs`, `Statistics/ApiStatisticsResponse.cs`, `Statistics/BucketResponse.cs`
-- Test: create `ApiStatisticsTests` (Domain), `StatisticsRecorderTests` and `StatisticsReportTests` (Application); move `AnomalyMonitorTests` to Application; rewrite `InMemoryStatisticsStoreTests`; move the settings cases of `StatisticsRegistrationTests` to `ApplicationRegistrationTests` and delete the file; adapt `AnomalyServiceTests`, `TestSourceClient`, `SourceHttpClientTests`
-- Docs: the READMEs of Domain, Application, Infrastructure and `tests/`
+- Api: modify `Statistics/StatisticsEndpoints.cs`
+- Test: create `ApiStatisticsTests` (Domain), `StatisticsRecorderTests` and `StatisticsReportTests` (Application), `StatisticsHandlerTests` (Infrastructure); move `AnomalyMonitorTests` to Application; rewrite `InMemoryStatisticsStoreTests`; move the settings cases of `StatisticsRegistrationTests` to `ApplicationRegistrationTests` and delete the file; adapt `AnomalyServiceTests`, `TestSourceClient`, `SourceHttpClientTests`
+- Docs: `README.md`, the design, and the READMEs of Domain, Application, Infrastructure and `tests/`
 
 **Interfaces:**
 - Produces:
@@ -256,22 +256,24 @@ public sealed class AnomalyMonitor(
     Task CheckAsync(CancellationToken cancellationToken)
 ```
 
-- [ ] **Step 1: Write `ApiStatisticsTests`,** with limits of 100 and 200 ms and a window of 5 minutes:
+- [x] **Step 1: Write `ApiStatisticsTests`,** with limits of 100 and 200 ms and a window of 5 minutes:
   - `Add_MixedDurations_FillsBucketsAndTotals`: 50, 150 and a failed 400 ms give 3 requests, 1 failure, an average of 200, and one request in each bucket.
   - `Constructor_NoRequests_HasEmptyBucketsAndNoAverages`: three empty buckets, averages `null`, and the window `new PerformanceWindow(null, null, 0)`.
   - `Add_OldRequests_StayInTheTotalsOnly`: 100 ms, then 300 ms six minutes later, leave one recent request and the window `(200, 300, 1)`.
   - `GetWindow_AllRequestsOld_HasNoRecentAverage`: `(100, null, 0)`.
-- [ ] **Step 2: Write the other tests.**
+  - `Add_RequestExactlyAsOldAsTheWindow_IsStillRecent` and `Add_SameBucketTwice_AveragesTheBucket`.
+- [x] **Step 2: Write the other tests.**
   - `StatisticsRecorderTests.RecordAsync_LimitsAndWindowInSettings_AreUsed`: with limits of 500 and 900 ms and a window of 1 minute, a failed 400 ms and, two minutes later, 1,000 ms give the buckets 1, 0, 1, one failure and one recent request.
   - `StatisticsReportTests.GetAsync_SomeApisNeverCalled_ListsThemAllInOrder`: the shops in the order of the settings, then the exchange rates.
   - `InMemoryStatisticsStoreTests`: `UpdateAsync_TwoApis_KeepsThemApart`, and `UpdateAsync_ManyThreads_LosesNothing` with 8 writers of 10,000 requests each, every second one failed: 80,000 requests and 40,000 failures.
-  - `AnomalyMonitorTests` keep their cases, but get their numbers from `ApiStatistics` instead of `PerformanceWindow`.
-  - `ApplicationRegistrationTests` get `AddApplication_NoStatisticsSettings_UsesDefaults`. The five wrong values from `AddRequestStatistics_InvalidSetting_…` join those of the cache in `AddApplication_LifetimeNotPositive_…`, which becomes `AddApplication_SettingNotPositive_FailsAtStartupNamingTheSetting`.
-- [ ] **Step 3: Run** `dotnet build tests/ShopApiAggregator.Domain.Tests`. Expected: FAIL, `ApiRequest` doesn't exist.
-- [ ] **Step 4: Implement.** `Add` removes recent requests that ended before `request.EndedAt - window`. The store is a `ConcurrentDictionary<string, ApiStatistics>` with `AddOrUpdate`. The interface documents that `change` may be called more than once, because a store can repeat it when two updates collide. `AnomalyService` calls `CheckAsync` in its timer loop, with the `try` inside the loop. `StatisticsHandler` calls the recorder. Both settings keep their annotations, and `AddApplication` registers them with `AddSettings<T>()`.
-- [ ] **Step 5: Run** all tests. Expected: PASS. `StatisticsEndpointsTests` are unchanged and prove that the answer stays the same.
-- [ ] **Step 6: Update the four READMEs:** the statistics rules are in Domain, recording and the anomaly check in Application, and only the store and the background service in Infrastructure.
-- [ ] **Step 7: Stop for the review.** Then commit: `Move the statistics rules out of the store`
+  - `AnomalyMonitorTests` keep their cases, but get their numbers from `ApiStatistics` instead of `PerformanceWindow`. New is `CheckAsync_SlowRequestsOlderThanTheWindow_NoLongerCount`, because the monitor now applies the window itself.
+  - `StatisticsHandlerTests.SendAsync_RequestTimedOut_RecordsWithoutTheCancelledToken`: after a timeout the token of the request is cancelled, and a database would save nothing with it.
+  - `ApplicationRegistrationTests` get `AddApplication_NoStatisticsSettings_UsesDefaults`. The five wrong values from `AddRequestStatistics_InvalidSetting_…` and a `SlowAboveMs` of 0 join those of the cache in `AddApplication_LifetimeNotPositive_…`, which becomes `AddApplication_SettingNotPositive_FailsAtStartupNamingTheSetting`.
+- [x] **Step 3: Run** `dotnet build tests/ShopApiAggregator.Domain.Tests`. Expected: FAIL, `ApiRequest` doesn't exist.
+- [x] **Step 4: Implement.** `Add` removes recent requests that ended before `request.EndedAt - window`. The store is a `ConcurrentDictionary<string, ApiStatistics>` with `AddOrUpdate`. The interface documents that `change` may be called more than once, because a store can repeat it when two updates collide. `AnomalyService` calls `CheckAsync` in its timer loop, with the `try` inside the loop. `StatisticsHandler` calls the recorder. Both settings keep their annotations, `SlowAboveMs` gets `[Positive]` too, and `AddApplication` registers them with `AddSettings<T>()`. `AddRequestStatistics` also adds the background service, so `AddAnomalyCheck` goes.
+- [x] **Step 5: Run** all tests. Expected: PASS. `StatisticsEndpointsTests` are unchanged and prove that the answer stays the same.
+- [x] **Step 6: Update the documents:** the statistics rules are in Domain, recording and the anomaly check in Application, and only the store and the background service in Infrastructure.
+- [x] **Step 7: Stop for the review.** Then commit: `Move the statistics rules out of the store`
 
 ### Task 4: HTTP and JSON (points 3, 6, 7, 8, 14)
 
@@ -279,7 +281,7 @@ public sealed class AnomalyMonitor(
 - Create: `Http/SourceHttpClient.cs`, `Http/SourceJson.cs`, `Http/BufferingHandler.cs`
 - Modify: `Http/SourceHttpClientRegistration.cs`, `Http/HttpSettings.cs`, `Http/StatisticsHandler.cs`, `Shops/ProductReader.cs`, `Shops/ShopRegistration.cs`, both connectors and their Refit interfaces, `Currencies/ExchangeRateRegistration.cs`, `Currencies/Frankfurter/{FrankfurterSource,IFrankfurterApi}.cs`, `Sources/PausingSourceGateway.cs`, `InfrastructureRegistration.cs`, and `src/ShopApiAggregator.Api/appsettings.json`
 - Delete: `Http/RequestLimiter.cs`, `Http/RequestLimitHandler.cs`, `Http/RequestLimitReachedException.cs`, `Shops/Shopify/ShopifyJson.cs`, `Shops/WooCommerce/WooCommerceJson.cs`, `Currencies/Frankfurter/FrankfurterJson.cs`
-- Test: adapt `Http/SourceHttpClientTests.cs`, `Http/TestSourceClient.cs`, `TestServices.cs`, `FakeClientFactory.cs`, `Shops/FakeShop.cs`, `Sources/ITestApi.cs`, `Http/SourceHttpClientRegistrationTests.cs`, the tests that use them, and `ApiFactory.cs` in the Api tests; delete `Http/RequestLimiterTests.cs`
+- Test: adapt `Http/SourceHttpClientTests.cs`, `Http/StatisticsHandlerTests.cs`, `Http/TestSourceClient.cs`, `TestServices.cs`, `FakeClientFactory.cs`, `Shops/FakeShop.cs`, `Sources/ITestApi.cs`, `Http/SourceHttpClientRegistrationTests.cs`, the tests that use them, and `ApiFactory.cs` in the Api tests; delete `Http/RequestLimiterTests.cs`
 - Docs: `README.md`, `src/ShopApiAggregator.Infrastructure/README.md`
 
 **Interfaces:**

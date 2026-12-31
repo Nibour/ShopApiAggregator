@@ -49,8 +49,6 @@ internal static class SourceHttpClientRegistration
     public static IHttpClientBuilder AddSourceHttpClient(
         this IServiceCollection services, string source, Func<IServiceProvider, Uri> getAddress)
     {
-        services.AddSingleton(new SourceName(source));
-
         var client = services.AddHttpClient(source, (provider, http) =>
         {
             http.BaseAddress = getAddress(provider);
@@ -63,7 +61,7 @@ internal static class SourceHttpClientRegistration
         client.AddHttpMessageHandler(provider =>
             new RequestLimitHandler(source, provider.GetRequiredService<RequestLimiter>()));
         client.AddHttpMessageHandler(provider => new StatisticsHandler(
-            source, provider.GetRequiredService<IStatisticsStore>(), provider.GetRequiredService<TimeProvider>()));
+            source, provider.GetRequiredService<StatisticsRecorder>(), provider.GetRequiredService<TimeProvider>()));
 
         return client;
     }

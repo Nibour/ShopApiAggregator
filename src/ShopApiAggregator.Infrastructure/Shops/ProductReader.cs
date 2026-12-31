@@ -1,8 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
+using ShopApiAggregator.Application.Logging;
 using ShopApiAggregator.Domain.Offers;
-using ShopApiAggregator.Infrastructure.Logging;
 
 namespace ShopApiAggregator.Infrastructure.Shops;
 

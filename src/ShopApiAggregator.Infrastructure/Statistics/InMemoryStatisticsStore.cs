@@ -1,26 +1,24 @@
+using System.Collections.Concurrent;
 using ShopApiAggregator.Application.Statistics;
 using ShopApiAggregator.Domain.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Statistics;
 
 /// <summary>Keeps the statistics in memory until the application stops.</summary>
-/// <param name="apis">The names of the external APIs.</param>
-/// <param name="limits">Sorts the requests into buckets.</param>
-/// <param name="window">How far back a request still counts as recent.</param>
-/// <param name="time">The clock.</param>
-internal sealed class InMemoryStatisticsStore(
-    IEnumerable<string> apis, BucketLimits limits, TimeSpan window, TimeProvider time) : IStatisticsStore
+internal sealed class InMemoryStatisticsStore : IStatisticsStore
 {
-    /// <summary>One recorder for each external API.</summary>
-    private readonly OrderedDictionary<string, ApiRecorder> recorders =
-        new(apis.Select(api => KeyValuePair.Create(api, new ApiRecorder(api, limits, window, time))));
+    /// <summary>The statistics, by the name of the external API.</summary>
+    private readonly ConcurrentDictionary<string, ApiStatistics> statistics = new();
 
     /// <inheritdoc/>
-    public void Record(string api, TimeSpan duration, bool failed) => recorders[api].Record(duration, failed);
+    public Task<IReadOnlyList<ApiStatistics>> GetAllAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ApiStatistics>>(statistics.Values.ToList());
 
     /// <inheritdoc/>
-    public IReadOnlyList<ApiStatistics> Read() => recorders.Values.Select(recorder => recorder.Read()).ToList();
+    public Task UpdateAsync(string api, Func<ApiStatistics, ApiStatistics> change, CancellationToken cancellationToken)
+    {
+        statistics.AddOrUpdate(api, _ => change(new ApiStatistics(api)), (_, saved) => change(saved));
 
-    /// <inheritdoc/>
-    public PerformanceWindow ReadWindow(string api) => recorders[api].ReadWindow();
+        return Task.CompletedTask;
+    }
 }

@@ -2,21 +2,22 @@ using ShopApiAggregator.Domain.Statistics;
 
 namespace ShopApiAggregator.Application.Statistics;
 
-/// <summary>Remembers how the external APIs performed.</summary>
+/// <summary>Loads and saves the statistics of the external APIs.</summary>
+/// <remarks>The calculations are in <see cref="ApiStatistics"/>, so another storage doesn't repeat them.</remarks>
 public interface IStatisticsStore
 {
-    /// <summary>Records one request.</summary>
-    /// <param name="api">The name of the external API.</param>
-    /// <param name="duration">How long the request took.</param>
-    /// <param name="failed">Whether the request failed.</param>
-    void Record(string api, TimeSpan duration, bool failed);
+    /// <summary>Loads the statistics of every external API that was called.</summary>
+    /// <param name="cancellationToken">Cancels loading.</param>
+    /// <returns>The statistics, in no particular order.</returns>
+    Task<IReadOnlyList<ApiStatistics>> GetAllAsync(CancellationToken cancellationToken);
 
-    /// <summary>Reads the statistics since startup.</summary>
-    /// <returns>The statistics of every external API, including those without requests.</returns>
-    IReadOnlyList<ApiStatistics> Read();
-
-    /// <summary>Reads an external API's recent response times next to those since startup.</summary>
+    /// <summary>Changes the statistics of one external API.</summary>
     /// <param name="api">The name of the external API.</param>
-    /// <returns>The response times.</returns>
-    PerformanceWindow ReadWindow(string api);
+    /// <param name="change">Creates the new statistics from the saved ones, or from empty ones the first time.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
+    /// <returns>A task that ends once the new statistics are saved.</returns>
+    /// <remarks>
+    /// Two changes at the same moment must both count. A store may repeat <paramref name="change"/> to achieve this.
+    /// </remarks>
+    Task UpdateAsync(string api, Func<ApiStatistics, ApiStatistics> change, CancellationToken cancellationToken);
 }

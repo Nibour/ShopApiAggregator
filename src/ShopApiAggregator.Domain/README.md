@@ -8,7 +8,7 @@ The rules of the application: what an offer is, how prices are converted, and wh
 |---|---|
 | `Offers` | `Offer`, the same offer with a converted price (`PricedOffer`), and `Shop` |
 | `Currencies` | `Currency`, and `ExchangeRates`, which converts and rounds prices |
-| `Statistics` | `BucketLimits` decides whether a request was fast, average or slow. `AnomalyRule` decides whether an API has become unusually slow. The other types hold the numbers. |
+| `Statistics` | `ApiStatistics` adds up the requests to one API and calculates the averages. `BucketLimits` decides whether a request was fast, average or slow, and `AnomalyRule` whether an API has become unusually slow. |
 
 **Start reading at** [ExchangeRates.cs](Currencies/ExchangeRates.cs).
 

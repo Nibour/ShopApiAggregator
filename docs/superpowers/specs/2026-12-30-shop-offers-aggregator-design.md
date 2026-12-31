@@ -351,6 +351,7 @@ When our limit is reached, no request is sent, and the search gets no offers fro
 - Timeouts, connection errors and non-success answers count as requests and as failures, and their time is included. The time covers the whole answer, including the body. Requests cancelled because the caller left are not counted.
 - The store is safe for many simultaneous requests, and reading it returns a consistent picture for each source: the bucket counts always add up to the total.
 - It keeps running totals, plus individual timings only for the anomaly window, so its memory use doesn't keep growing.
+- It only loads and saves, through an asynchronous interface. The calculations are in Domain, so moving the statistics out of memory needs a new store and nothing else.
 
 ## Metrics
 

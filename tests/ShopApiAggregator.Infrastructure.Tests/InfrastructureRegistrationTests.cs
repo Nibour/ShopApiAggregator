@@ -22,7 +22,7 @@ public class InfrastructureRegistrationTests
         await using var provider = CreateProvider();
 
         var shops = provider.GetServices<IShopConnector>().Select(connector => connector.Shop);
-        var statistics = provider.GetRequiredService<IStatisticsStore>().Read();
+        var statistics = await provider.GetRequiredService<StatisticsReport>().GetAsync(CancellationToken.None);
 
         await Assert.That(shops).IsEquivalentTo([
             new Shop("Computer Lounge", new Uri("https://www.computerlounge.co.nz/")),

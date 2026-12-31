@@ -197,9 +197,9 @@ The code follows Clean Architecture, so the compiler keeps the rules apart from 
 
 ```mermaid
 flowchart LR
-    Api["<b>Api</b><br/>endpoints, checks, login"] --> Application["<b>Application</b><br/>search, currency list"]
+    Api["<b>Api</b><br/>endpoints, checks, login"] --> Application["<b>Application</b><br/>search, currency list,<br/>statistics"]
     Api -. "registers at startup" .-> Infrastructure
-    Infrastructure["<b>Infrastructure</b><br/>shops, exchange rates, cache,<br/>HTTP, statistics"] --> Application
+    Infrastructure["<b>Infrastructure</b><br/>shops, exchange rates, cache,<br/>HTTP, statistics store"] --> Application
     Application --> Domain["<b>Domain</b><br/>offers, conversion,<br/>statistics rules"]
 ```
 
@@ -245,9 +245,9 @@ Each project has a short README about its purpose, its folders and where to star
 | Project | Purpose |
 |---|---|
 | [Api](src/ShopApiAggregator.Api/README.md) | Endpoints, checks and login. This is the one to start. |
-| [Application](src/ShopApiAggregator.Application/README.md) | The search, and the interfaces it needs |
+| [Application](src/ShopApiAggregator.Application/README.md) | The search, the statistics, and the interfaces they need |
 | [Domain](src/ShopApiAggregator.Domain/README.md) | Offers, price conversion and the statistics rules |
-| [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries and statistics |
+| [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries, and where the statistics are kept |
 | [Tests](tests/README.md) | One test project for each of the four |
 
 ## Settings

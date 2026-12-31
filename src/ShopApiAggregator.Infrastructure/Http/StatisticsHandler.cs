@@ -4,12 +4,16 @@ namespace ShopApiAggregator.Infrastructure.Http;
 
 /// <summary>Records every request that is sent to a source.</summary>
 /// <param name="source">The name of the source.</param>
-/// <param name="store">Remembers the requests.</param>
+/// <param name="recorder">Records the requests.</param>
 /// <param name="time">The clock.</param>
-internal sealed class StatisticsHandler(string source, IStatisticsStore store, TimeProvider time) : DelegatingHandler
+internal sealed class StatisticsHandler(
+    string source, StatisticsRecorder recorder, TimeProvider time) : DelegatingHandler
 {
     /// <inheritdoc/>
-    /// <remarks>A request the caller cancelled is not recorded, because it says nothing about the source.</remarks>
+    /// <remarks>
+    /// A request the caller cancelled is not recorded, because it says nothing about the source. Recording gets no
+    /// token, because after a timeout the token of the request is already cancelled.
+    /// </remarks>
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -18,13 +22,14 @@ internal sealed class StatisticsHandler(string source, IStatisticsStore store, T
         try
         {
             var response = await ReadWholeAnswerAsync(request, cancellationToken);
-            store.Record(source, time.GetElapsedTime(started), failed: !response.IsSuccessStatusCode);
+            await recorder.RecordAsync(
+                source, time.GetElapsedTime(started), failed: !response.IsSuccessStatusCode, CancellationToken.None);
 
             return response;
         }
         catch (Exception) when (!CallerTokenHandler.HasCallerLeft(request))
         {
-            store.Record(source, time.GetElapsedTime(started), failed: true);
+            await recorder.RecordAsync(source, time.GetElapsedTime(started), failed: true, CancellationToken.None);
 
             throw;
         }

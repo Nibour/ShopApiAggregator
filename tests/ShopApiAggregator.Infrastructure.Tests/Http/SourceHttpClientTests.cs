@@ -113,7 +113,7 @@ public class SourceHttpClientTests
 
         await Assert.That(() => sending).Throws<TimeoutRejectedException>();
         await AssertRecordedAsync(client, total: 2, failed: 2);
-        await Assert.That(client.Statistics.AverageResponseTimeMs).IsEqualTo(5_000);
+        await Assert.That((await client.GetStatisticsAsync()).AverageResponseTimeMs).IsEqualTo(5_000);
     }
 
     [Test]
@@ -189,7 +189,9 @@ public class SourceHttpClientTests
 
     private static async Task AssertRecordedAsync(TestSourceClient client, int total, int failed)
     {
-        await Assert.That(client.Statistics.TotalRequests).IsEqualTo(total);
-        await Assert.That(client.Statistics.FailedRequests).IsEqualTo(failed);
+        var statistics = await client.GetStatisticsAsync();
+
+        await Assert.That(statistics.TotalRequests).IsEqualTo(total);
+        await Assert.That(statistics.FailedRequests).IsEqualTo(failed);
     }
 }

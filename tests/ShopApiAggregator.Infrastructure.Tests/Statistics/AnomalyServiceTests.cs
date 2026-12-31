@@ -21,7 +21,7 @@ public class AnomalyServiceTests
     {
         var failure = new InvalidOperationException("Broken");
         var store = Substitute.For<IStatisticsStore>();
-        store.Read().Returns(_ => EndCheck(failure), _ => EndCheck());
+        store.GetAllAsync(Arg.Any<CancellationToken>()).Returns(_ => EndCheck(failure), _ => EndCheck());
         using var service = CreateService(store);
 
         await service.StartAsync(CancellationToken.None);
@@ -54,7 +54,7 @@ public class AnomalyServiceTests
     private AnomalyService CreateService(IStatisticsStore store)
     {
         var settings = Options.Create(new AnomalySettings { Interval = Interval });
-        var monitor = new AnomalyMonitor(store, settings, new FakeLogger<AnomalyMonitor>());
+        var monitor = new AnomalyMonitor(store, settings, clock, new FakeLogger<AnomalyMonitor>());
 
         return new AnomalyService(monitor, settings, clock, logger);
     }

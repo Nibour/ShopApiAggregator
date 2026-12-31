@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
 using ShopApiAggregator.Infrastructure.Http;
@@ -92,6 +93,7 @@ public class ShopRegistrationTests
         return new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
             .AddLogging()
+            .AddApplication()
             .AddSourceHttp()
             .AddRequestStatistics()
             .AddShops(configuration)

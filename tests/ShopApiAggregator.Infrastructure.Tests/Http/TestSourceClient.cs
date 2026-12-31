@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using ShopApiAggregator.Application;
 using ShopApiAggregator.Application.Statistics;
 using ShopApiAggregator.Domain.Statistics;
 using ShopApiAggregator.Infrastructure.Http;
@@ -17,6 +18,7 @@ internal sealed class TestSourceClient : IAsyncDisposable
     {
         var services = TestServices.Create(settings)
             .AddSingleton(clock)
+            .AddApplication()
             .AddRequestStatistics()
             .AddSourceHttp();
         services.AddSourceHttpClient("Shop", new Uri("https://shop.test/"))
@@ -24,7 +26,10 @@ internal sealed class TestSourceClient : IAsyncDisposable
         provider = services.BuildServiceProvider();
     }
 
-    public ApiStatistics Statistics => provider.GetRequiredService<IStatisticsStore>().Read().Single();
+    /// <summary>Reads what was recorded. It is empty if no request was.</summary>
+    public async Task<ApiStatistics> GetStatisticsAsync() =>
+        (await provider.GetRequiredService<IStatisticsStore>().GetAllAsync(CancellationToken.None))
+        .SingleOrDefault(new ApiStatistics("Shop"));
 
     /// <summary>Sends a request the way Refit does: it returns as soon as the headers have arrived.</summary>
     public async Task<HttpResponseMessage> SendAsync(CancellationToken cancellationToken = default)

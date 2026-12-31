@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 
-namespace ShopApiAggregator.Infrastructure.Logging;
+namespace ShopApiAggregator.Application.Logging;
 
 /// <summary>All log messages of the application, in one place.</summary>
 public static partial class LogTemplates

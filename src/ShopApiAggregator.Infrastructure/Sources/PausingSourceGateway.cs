@@ -2,9 +2,9 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Refit;
+using ShopApiAggregator.Application.Logging;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Infrastructure.Http;
-using ShopApiAggregator.Infrastructure.Logging;
 
 namespace ShopApiAggregator.Infrastructure.Sources;
 

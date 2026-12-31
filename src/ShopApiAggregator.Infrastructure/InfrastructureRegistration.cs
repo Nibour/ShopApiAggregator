@@ -21,7 +21,6 @@ public static class InfrastructureRegistration
             .AddSourceHttp()
             .AddSourceGateway()
             .AddRequestStatistics()
-            .AddAnomalyCheck()
             .AddShops(configuration)
             .AddExchangeRates();
 }

@@ -10,15 +10,14 @@ Everything that talks to the external APIs: the shops, the exchange rates, and t
 | `Currencies` | Frankfurter, the source of the exchange rates |
 | `Sources` | The gateway to all sources: `SourceGateway` and the four decorators around it |
 | `Http` | The HTTP client that every source uses |
-| `Statistics` | The statistics in memory, and the background check for slow APIs |
-| `Logging` | `LogTemplates`, with all log messages of the application |
+| `Statistics` | The store that keeps the statistics in memory, and the background service that starts the check for slow APIs |
 
 A request to an external API passes these steps, in this order:
 
 1. **Gateway:** five small classes, each around the next. `FallbackSourceGateway` turns a failure into "no data", `MetricsSavingGateway` counts the results, `CachedSourceGateway` uses the cache, `PausingSourceGateway` stops if the API is paused, and `SourceGateway` makes the call.
 2. **Timeouts and retry:** 5 seconds per attempt, 12 seconds in total, and one retry.
 3. **Request limit:** at most 30 requests per minute to each API.
-4. **Statistics:** measures every attempt that is really sent.
+4. **Statistics:** measures every attempt that is really sent, and passes the result to Application.
 
 The numbers are the defaults and can be changed in the [settings](../../README.md#settings). A new source gets all four steps without extra code. [Adding a shop](../../README.md#adding-a-shop) explains how.
 

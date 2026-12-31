@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using ShopApiAggregator.Infrastructure.Logging;
+using ShopApiAggregator.Application.Logging;
+using ShopApiAggregator.Application.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Statistics;
 
@@ -17,27 +18,24 @@ internal sealed class AnomalyService(
     ILogger<AnomalyService> logger) : BackgroundService
 {
     /// <inheritdoc/>
+    /// <remarks>
+    /// A check that fails is only logged, because an error that leaves a background service stops the whole
+    /// application.
+    /// </remarks>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(settings.Value.Interval, time);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            CheckSafely();
-        }
-    }
-
-    /// <summary>Runs one check, and logs an error instead of passing it on.</summary>
-    /// <remarks>An error that leaves a background service stops the whole application.</remarks>
-    private void CheckSafely()
-    {
-        try
-        {
-            monitor.Check();
-        }
-        catch (Exception exception)
-        {
-            logger.LogAnomalyCheckFailed(exception);
+            try
+            {
+                await monitor.CheckAsync(stoppingToken);
+            }
+            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
+            {
+                logger.LogAnomalyCheckFailed(exception);
+            }
         }
     }
 }
