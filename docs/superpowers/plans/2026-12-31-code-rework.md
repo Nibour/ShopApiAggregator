@@ -59,7 +59,7 @@ Approving this plan approves these:
 - **Settings** are records that implement `ISettings` and are registered with `AddSettings<T>()`. Every check is an annotation on the property it belongs to, such as `[Required]`, `[Url]`, `[MinLength]` or our own `[Positive]`. There is no `.Validate(…)` and no check in a registration. What a library checks itself is left to it.
 - **Work on the branch `code-rework`.** Stop after every task without committing, so the project owner can review. Commit after they approve, then start the next task. Don't merge or push without being asked.
 - The owner's own edits are in a git stash named "Owner's examples before the code rework". Tasks 1, 2 and 7 build them in by hand: the decorators, the metrics without the endpoint check, and the separator in the `.http` file. Don't apply or drop the stash.
-- Commit only the files a task names, with its ticked boxes in this file. `.claude/` stays uncommitted. Commits are by Nibour only: no co-author line and no mention of AI.
+- Commit only the files a task names, with its ticked boxes in this file. `.claude/` stays uncommitted. Commits are authored by Nibour.
 - **No test calls a real API or waits for real time, and no shop is called during development.**
 - Warnings fail the build. After each task all tests pass.
 - Packages are the latest stable versions, no previews. Those released with .NET stay on 10.x.

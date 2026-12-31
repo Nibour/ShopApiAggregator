@@ -24,7 +24,7 @@
 - Latest stable packages only, no previews. Packages released with .NET stay on 10.x.
 - Work directly on `main`. **Stop after every task without committing**, so the project owner can review the changes in the working tree. Commit only after they approve, then start the next task.
 - Tick a task's boxes in this file in the same commit as its work.
-- Commit only the files a task names. `.claude/` stays uncommitted. Commits are authored by Nibour only: no co-author line and no mention of Claude or AI in the message.
+- Commit only the files a task names. `.claude/` stays uncommitted. Commits are authored by Nibour.
 - Run this first in every shell, because the system `dotnet` has no .NET 10 SDK: `export DOTNET_ROOT=~/.dotnet PATH=~/.dotnet:$PATH`
 
 ### Library behaviour, checked on 2026-12-30

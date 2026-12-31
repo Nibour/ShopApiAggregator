@@ -320,6 +320,15 @@ dotnet test --solution ShopApiAggregator.slnx
 
 The tests never call a real API and don't wait for real time to pass. They cover each layer on its own, and the whole application with stand-ins for the external APIs. [More about the tests](tests/README.md)
 
+## Development process
+
+This project follows an agentic development workflow: design first, then a plan of small steps, each built test-first and reviewed before the next one.
+
+- [Design document](docs/superpowers/specs/2026-12-30-shop-offers-aggregator-design.md): what the service does, and why
+- [First plan](docs/superpowers/plans/2026-12-30-shop-offers-aggregator.md): how it was built
+- [Rework plan](docs/superpowers/plans/2026-12-31-code-rework.md): how the code was simplified after a review
+- [CLAUDE.md](CLAUDE.md): the rules the code follows
+
 ## Known limits
 
 - Each shop returns at most 10 offers per search.
