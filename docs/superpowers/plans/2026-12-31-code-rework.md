@@ -484,7 +484,7 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
 - Consumes: `IShopRepository` (Task 5), `CurrencyCatalog.IsAcceptedAsync(string code, CancellationToken cancellationToken)`.
 - Produces: `OfferRequest` as a record with the parameters `string Search`, `string? Shop`, `string? Category`, `string Currency`, `decimal? MinPrice`, `decimal? MaxPrice`, `bool? InStock`, `OfferSort SortBy`, `ListSortDirection SortOrder`, all with a default except `Search`.
 
-- [ ] **Step 1: Replace the tests for wrong input.** In `Search_InvalidInput_NamesTheParameter`, `errors` contains exactly this parameter, and no shop is called:
+- [x] **Step 1: Replace the tests for wrong input.** In `Search_InvalidInput_NamesTheParameter`, `errors` contains exactly this parameter, and no shop is called:
 
   | Parameters | In `errors` | The text contains |
   |---|---|---|
@@ -500,8 +500,8 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
   In `Search_UnreadableInput_NamesTheParameterInTheDetail`, `detail` contains the name, and no external API is called: `shop=elitehubs` without a search (`Search`), `sortBy=nope` (`SortBy`), `sortOrder=nope` (`SortOrder`), `minPrice=abc` (`MinPrice`), `maxPrice=` (`MaxPrice`), `inStock=maybe` (`InStock`).
 
   `Search_SeveralErrors_ReportsThemTogetherWithoutAnyRequest` sends `search=a&minPrice=-1&maxPrice=-1&currency=ZZZ` and expects `search`, `minPrice` and `maxPrice`. `Search_EmptyOptionalParameters_AreIgnored` goes.
-- [ ] **Step 2: Run** the Api tests. Expected: FAIL in nine cases: `search=`, `search=a` and `currency=Euro` of the first test, and all six of the second.
-- [ ] **Step 3: Implement `OfferRequest`.** Every parameter follows this pattern, and `Validate` compares the two prices:
+- [x] **Step 2: Run** the Api tests. Expected: FAIL in nine cases: `search=`, `search=a` and `currency=Euro` of the first test, and all six of the second.
+- [x] **Step 3: Implement `OfferRequest`.** Every parameter follows this pattern, and `Validate` compares the two prices:
 
   ```csharp
   [property: FromQuery(Name = "minPrice"), Range(0, double.MaxValue, ErrorMessage = "minPrice must not be negative.")]
@@ -510,7 +510,7 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
   ```
 
   `Search` has `[Required, StringLength(100, MinimumLength = 2)]` and `Currency` `[StringLength(3, MinimumLength = 3)]`.
-- [ ] **Step 4: Implement the rest.** `OfferRequestFilter` keeps the three checks .NET can't do: unknown shop, a comma in a price, and, only if nothing else is wrong, an unknown currency. `BadRequestHandler(IProblemDetailsService problems) : IExceptionHandler` answers a `BadHttpRequestException` with its status and its message in `detail`, and leaves every other exception alone. In `ConfigureServices`:
+- [x] **Step 4: Implement the rest.** `OfferRequestFilter` keeps the three checks .NET can't do: unknown shop, a comma in a price, and, only if nothing else is wrong, an unknown currency. `BadRequestHandler(IProblemDetailsService problems) : IExceptionHandler` answers a `BadHttpRequestException` with its status and its message in `detail`, and leaves every other exception alone. In `ConfigureServices`:
 
   ```csharp
   services.AddValidation();
@@ -520,9 +520,9 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
   ```
 
   `DictionaryKeyPolicy = JsonNamingPolicy.CamelCase` in the JSON options makes the names in `errors` those of the parameters.
-- [ ] **Step 5: Run** all tests. Expected: PASS, including those for the OpenAPI document.
-- [ ] **Step 6: Update the documents.** README: the error example, the sentence about empty parameters, and that values that can't be read are reported alone. Spec: the bullet about `400`, and the length of `search`. In the `.http` file, "Several mistakes at once" becomes `search=a&minPrice=-1&maxPrice=-1`, and the separator `###` from the owner's stash is added.
-- [ ] **Step 7: Stop for the review.** Then commit: `Let .NET check the search parameters`
+- [x] **Step 5: Run** all tests. Expected: PASS, including those for the OpenAPI document.
+- [x] **Step 6: Update the documents.** README: the error example, the sentence about empty parameters, and that values that can't be read are reported alone. Spec: the bullet about `400`, and the length of `search`. In the `.http` file, "Several mistakes at once" becomes `search=a&minPrice=-1&maxPrice=-1`, and the separator `###` from the owner's stash is added.
+- [x] **Step 7: Stop for the review.** Then commit: `Let .NET check the search parameters`
 
 ### Task 8: Mappers (point 9)
 

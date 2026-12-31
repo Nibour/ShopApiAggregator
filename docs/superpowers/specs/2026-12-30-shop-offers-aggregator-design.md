@@ -191,7 +191,7 @@ All errors are `ProblemDetails`. Every endpoint has OpenAPI metadata.
 
 | Parameter | Meaning |
 |---|---|
-| `search` | Required, 2 to 100 characters after trimming |
+| `search` | Required, 2 to 100 characters |
 | `shop` | Only this shop. Upper and lower case don't matter. Other shops are not called. |
 | `category` | Offers whose category contains this text, ignoring case |
 | `currency` | Three-letter code of the currency to compare prices in, ignoring case. Default `EUR` |
@@ -228,7 +228,10 @@ Rules:
 - Offers with no converted price come last when sorting by price, in either direction. They are left out when a price filter is used.
 - The answer contains only offers. It doesn't say whether a shop was down or its results came from the cache, so an empty list can mean "nothing found" or "shop unavailable". The project owner chose this for simplicity. Failures are visible in the logs, statistics and metrics.
 - The answer is `200` even if every shop is unavailable, with an empty list.
-- `400` for a missing or invalid `search`, an unknown `shop`, `currency`, `sortBy` or `sortOrder` (the message lists the valid values, or for a currency points to `/api/v1/currencies`), a negative price, or `minPrice` above `maxPrice`.
+- `400` in three steps, each only if the one before found nothing:
+  1. .NET can't read a value, such as `minPrice=abc` or `sortBy=nope`, or `search` is missing. Only the first is reported, with .NET's own message in `detail`.
+  2. The annotations find a `search` or `currency` of the wrong length, a negative price, or `minPrice` above `maxPrice`. All are reported by parameter in `errors`.
+  3. Our own filter finds an unknown `shop` (the message lists the shops), a comma in a price, which .NET would read as a thousands separator, or an unknown `currency` (the message points to `/api/v1/currencies`).
 - The currency is checked against the currency list before any shop is called. If the list is unavailable, any three-letter code is accepted, and `convertedPrice` is `null` if we have no rate for it. `EUR` is always accepted.
 
 ### `GET /api/v1/shops` (JWT required)

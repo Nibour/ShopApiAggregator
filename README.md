@@ -75,7 +75,7 @@ The shops belong to other people, so please don't send them many different searc
 
 Every endpoint except the first two needs the header `Authorization: Bearer <token>`, and answers `401` without a valid token. In Development, `/scalar` shows them all in the browser, and the OpenAPI document is at `/openapi/v1.json`.
 
-All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/rfc9457) format. A search with several mistakes reports all of them at once:
+All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/rfc9457) format. A search with wrong values lists them by parameter in `errors`:
 
 ```json
 {
@@ -83,12 +83,14 @@ All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/r
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "shop": ["shop must be one of: Computer Lounge, EliteHubs, Kryptronix."],
-    "minPrice": ["minPrice must be a number, such as 99.90."]
+    "search": ["The field Search must be a string with a minimum length of 2 and a maximum length of 100."],
+    "minPrice": ["minPrice must not be negative."]
   },
   "traceId": "00-87b676efbee7acf6b2a409a0030d0fc1-35fdb2dc8882abd0-00"
 }
 ```
+
+A value that can't be read, such as `minPrice=abc` or `sortBy=date`, is reported alone and in `detail`, for example `Failed to bind parameter "Nullable<decimal> MinPrice" from "abc".` Unknown shops and currencies, and prices with a comma, are reported once everything else is right.
 
 ### `POST /api/v1/auth/token`
 
@@ -125,7 +127,7 @@ Each refresh token works once. If a used one is sent again, someone may have sto
 | `sortBy` | `Relevance` (default), `Price` or `Name`, written exactly like this |
 | `sortOrder` | `Ascending` (default) or `Descending`, written exactly like this. It has no effect on relevance. |
 
-For the other parameters, upper and lower case don't matter. An empty parameter counts as missing.
+For the other parameters, upper and lower case don't matter. Leave out what you don't need: an empty parameter is an error, except for `category`.
 
 ```json
 {

@@ -19,7 +19,7 @@ internal static class OfferEndpoints
             .ProducesValidationProblem();
 
     /// <summary>Searches for offers.</summary>
-    /// <param name="request">The parameters, already checked by <see cref="OfferRequestFilter"/>.</param>
+    /// <param name="request">The parameters, already checked.</param>
     /// <param name="search">Searches the shops.</param>
     /// <param name="cancellationToken">Cancelled when the user leaves.</param>
     /// <returns>The offers.</returns>

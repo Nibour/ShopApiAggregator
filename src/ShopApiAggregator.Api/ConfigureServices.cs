@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using ShopApiAggregator.Api.Auth;
 using ShopApiAggregator.Api.Telemetry;
@@ -24,20 +25,26 @@ internal static class ConfigureServices
         return services;
     }
 
-    /// <summary>Adds the OpenAPI document, and sets how errors and enums look in the answers.</summary>
+    /// <summary>Adds the OpenAPI document and the check of requests, and sets how errors and enums look.</summary>
     /// <param name="services">The services to add to.</param>
     /// <remarks>
-    /// Development normally throws when a parameter can't be read. Turning that off gives the same <c>400</c> answer in
-    /// every environment.
+    /// By default, only Development throws when a parameter can't be read. Doing it everywhere lets
+    /// <see cref="BadRequestHandler"/> name the parameter in every environment.
+    /// The naming policy gives errors the names of the parameters, such as <c>minPrice</c>.
     /// </remarks>
     private static void AddHttpDefaults(this IServiceCollection services)
     {
         services.AddOpenApi(options => options
             .AddDocumentTransformer<BearerSecurityTransformer>()
             .AddOperationTransformer<BearerSecurityTransformer>());
+        services.AddValidation();
         services.AddProblemDetails();
-        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = false);
+        services.AddExceptionHandler<BadRequestHandler>();
+        services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
         services.ConfigureHttpJsonOptions(options =>
-            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+        {
+            options.SerializerOptions.DictionaryKeyPolicy = JsonNamingPolicy.CamelCase;
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
     }
 }

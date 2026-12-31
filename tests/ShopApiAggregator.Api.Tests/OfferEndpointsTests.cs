@@ -100,23 +100,17 @@ public class OfferEndpointsTests
     }
 
     [Test]
-    [Arguments("", "search", "2 to 100 characters")]
-    [Arguments("search=", "search", "2 to 100 characters")]
-    [Arguments("search=a", "search", "2 to 100 characters")]
-    [Arguments("search=%20a%20", "search", "2 to 100 characters")]
+    [Arguments("search=", "search", "required")]
+    [Arguments("search=a", "search", "minimum length of 2")]
     [Arguments("search=rtx&shop=nope", "shop", "Computer Lounge, EliteHubs, Kryptronix")]
-    [Arguments("search=rtx&sortBy=nope", "sortBy", "Relevance, Price, Name")]
-    [Arguments("search=rtx&sortBy=price", "sortBy", "Relevance, Price, Name")]
-    [Arguments("search=rtx&sortOrder=nope", "sortOrder", "Ascending, Descending")]
     [Arguments("search=rtx&minPrice=-1", "minPrice", "negative")]
     [Arguments("search=rtx&maxPrice=-1", "maxPrice", "negative")]
     [Arguments("search=rtx&minPrice=5&maxPrice=1", "minPrice", "maxPrice")]
-    [Arguments("search=rtx&minPrice=abc", "minPrice", "number")]
-    [Arguments("search=rtx&maxPrice=abc", "maxPrice", "number")]
-    [Arguments("search=rtx&minPrice=1,5", "minPrice", "number")]
-    [Arguments("search=rtx&inStock=maybe", "inStock", "true")]
+    [Arguments("search=rtx&minPrice=99,90", "minPrice", "99.90")]
+    [Arguments("search=rtx&maxPrice=99,90", "maxPrice", "99.90")]
     [Arguments("search=rtx&currency=ZZZ", "currency", "/api/v1/currencies")]
-    public async Task Search_InvalidInput_ReturnsProblemDetails(string parameters, string field, string expectedHint)
+    [Arguments("search=rtx&currency=Euro", "currency", "length of 3")]
+    public async Task Search_InvalidInput_NamesTheParameter(string parameters, string field, string expectedHint)
     {
         await using var factory = new ApiFactory();
         var client = await factory.CreateLoggedInClientAsync();
@@ -128,6 +122,38 @@ public class OfferEndpointsTests
         await Assert.That(errors.EnumerateObject().Select(error => error.Name)).IsEquivalentTo([field]);
         await Assert.That(errors.GetProperty(field)[0].GetString()).Contains(expectedHint);
         await Assert.That(FakeExternalApis.Shops.Sum(factory.ExternalApis.CountRequests)).IsEqualTo(0);
+    }
+
+    [Test]
+    [Arguments("shop=elitehubs", "Search")]
+    [Arguments("search=rtx&sortBy=nope", "SortBy")]
+    [Arguments("search=rtx&sortOrder=nope", "SortOrder")]
+    [Arguments("search=rtx&minPrice=abc", "MinPrice")]
+    [Arguments("search=rtx&maxPrice=", "MaxPrice")]
+    [Arguments("search=rtx&inStock=maybe", "InStock")]
+    public async Task Search_UnreadableInput_NamesTheParameterInTheDetail(string parameters, string expectedName)
+    {
+        await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
+
+        var problem = await client
+            .GetProblemAsync($"/api/v1/offers?{parameters}", HttpStatusCode.BadRequest);
+
+        await Assert.That(problem.TryGetProperty("detail", out var detail)).IsTrue();
+        await Assert.That(detail.GetString()).Contains(expectedName);
+        await Assert.That(factory.ExternalApis.TotalRequests).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Search_UnreadableInputWithoutAcceptingJson_StillReturns400()
+    {
+        await using var factory = new ApiFactory();
+        var client = await factory.CreateLoggedInClientAsync();
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+
+        using var response = await client.GetAsync("/api/v1/offers?search=rtx&minPrice=abc");
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
     }
 
     [Test]
@@ -151,29 +177,10 @@ public class OfferEndpointsTests
         var client = await factory.CreateLoggedInClientAsync();
 
         var problem = await client.GetProblemAsync(
-            "/api/v1/offers?search=a&minPrice=abc&sortBy=nope&currency=ZZZ", HttpStatusCode.BadRequest);
+            "/api/v1/offers?search=a&minPrice=-1&maxPrice=-1&currency=ZZZ", HttpStatusCode.BadRequest);
 
         await Assert.That(problem.GetProperty("errors").EnumerateObject().Select(error => error.Name))
-            .IsEquivalentTo(["search", "minPrice", "sortBy"]);
+            .IsEquivalentTo(["search", "minPrice", "maxPrice"]);
         await Assert.That(factory.ExternalApis.TotalRequests).IsEqualTo(0);
-    }
-
-    [Test]
-    [Arguments("")]
-    [Arguments("%20")]
-    public async Task Search_EmptyOptionalParameters_AreIgnored(string empty)
-    {
-        await using var factory = new ApiFactory();
-        var client = await factory.CreateLoggedInClientAsync();
-
-        string[] parameters =
-            ["shop", "category", "currency", "minPrice", "maxPrice", "inStock", "sortBy", "sortOrder"];
-
-        var answer = await client.GetJsonAsync(
-            $"/api/v1/offers?search=rtx&{string.Join('&', parameters.Select(parameter => $"{parameter}={empty}"))}");
-
-        var offers = answer.GetProperty("offers");
-        await Assert.That(offers.GetArrayLength()).IsEqualTo(4);
-        await Assert.That(offers.GetTexts("convertedCurrency").Distinct()).IsEquivalentTo(["EUR"]);
     }
 }

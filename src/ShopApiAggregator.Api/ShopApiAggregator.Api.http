@@ -22,6 +22,7 @@ Content-Type: application/json
 
 > {% client.global.set("token", response.body.accessToken); client.global.set("refreshToken", response.body.refreshToken); %}
 
+###
 # Part 1: these requests call no external API.
 
 ### Shops
@@ -82,7 +83,7 @@ GET {{host}}/api/v1/offers?search={{search}}&sortBy=date&sortOrder=up
 Authorization: Bearer {{token}}
 
 ### Several mistakes at once: 400
-GET {{host}}/api/v1/offers?search=a&shop=nope&minPrice=abc&sortBy=date
+GET {{host}}/api/v1/offers?search=a&minPrice=-1&maxPrice=-1
 Authorization: Bearer {{token}}
 
 # Part 2: these requests call the real APIs. Shop results are kept for 10 minutes

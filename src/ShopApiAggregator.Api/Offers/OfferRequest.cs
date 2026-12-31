@@ -6,77 +6,65 @@ using ShopApiAggregator.Domain.Offers;
 
 namespace ShopApiAggregator.Api.Offers;
 
-/// <summary>The parameters of an offer search, as the user sent them.</summary>
-/// <remarks>An empty parameter means the same as a missing one, because forms and API tools often send those.</remarks>
-public sealed record OfferRequest
+/// <summary>The parameters of an offer search.</summary>
+/// <param name="Search">The text to search for.</param>
+/// <param name="Shop">The name of the only shop to search.</param>
+/// <param name="Category">The text the category must contain.</param>
+/// <param name="Currency">The code of the currency to compare prices in.</param>
+/// <param name="MinPrice">The lowest price.</param>
+/// <param name="MaxPrice">The highest price.</param>
+/// <param name="InStock">Whether offers must be in stock or out of stock.</param>
+/// <param name="SortBy">What to sort by.</param>
+/// <param name="SortOrder">The direction to sort in.</param>
+/// <remarks>.NET checks the annotations. <see cref="OfferRequestFilter"/> checks what they can't express.</remarks>
+public sealed record OfferRequest(
+    [property: FromQuery(Name = "search"), Required, StringLength(100, MinimumLength = 2)]
+    [property: Description("The text to search for, 2 to 100 characters.")]
+    string Search,
+    [property: FromQuery(Name = "shop")]
+    [property: Description("Search only this shop. See /api/v1/shops for the names.")]
+    string? Shop = null,
+    [property: FromQuery(Name = "category")]
+    [property: Description("Only offers whose category contains this text.")]
+    string? Category = null,
+    [property: FromQuery(Name = "currency"), StringLength(3, MinimumLength = 3)]
+    [property: Description("The currency to compare prices in. See /api/v1/currencies for the codes. Default: EUR.")]
+    string Currency = CurrencyCatalog.DefaultCode,
+    [property: FromQuery(Name = "minPrice"), Range(0, double.MaxValue, ErrorMessage = "minPrice must not be negative.")]
+    [property: Description("The lowest price, in the chosen currency.")]
+    decimal? MinPrice = null,
+    [property: FromQuery(Name = "maxPrice"), Range(0, double.MaxValue, ErrorMessage = "maxPrice must not be negative.")]
+    [property: Description("The highest price, in the chosen currency.")]
+    decimal? MaxPrice = null,
+    [property: FromQuery(Name = "inStock")]
+    [property: Description("true for offers in stock, false for those out of stock.")]
+    bool? InStock = null,
+    [property: FromQuery(Name = "sortBy")]
+    [property: Description("What to sort by: Relevance (default), Price or Name.")]
+    OfferSort SortBy = OfferSort.Relevance,
+    [property: FromQuery(Name = "sortOrder")]
+    [property: Description("The direction to sort in: Ascending (default) or Descending. It has no effect on relevance.")]
+    ListSortDirection SortOrder = ListSortDirection.Ascending) : IValidatableObject
 {
-    /// <summary>Gets the text to search for.</summary>
-    /// <remarks>
-    /// <see cref="RequiredAttribute"/> only marks it in the OpenAPI document. <see cref="OfferRequestFilter"/> checks it.
-    /// </remarks>
-    [Required]
-    [FromQuery(Name = "search")]
-    [Description("The text to search for, 2 to 100 characters.")]
-    public string? Search { get; init; }
+    /// <inheritdoc/>
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (MinPrice > MaxPrice)
+        {
+            yield return new ValidationResult("minPrice must not be above maxPrice.", [nameof(MinPrice)]);
+        }
+    }
 
-    /// <summary>Gets the name of the only shop to search.</summary>
-    [FromQuery(Name = "shop")]
-    [Description("Search only this shop. See /api/v1/shops for the names.")]
-    public string? Shop { get; init; }
-
-    /// <summary>Gets the text the category must contain.</summary>
-    [FromQuery(Name = "category")]
-    [Description("Only offers whose category contains this text.")]
-    public string? Category { get; init; }
-
-    /// <summary>Gets the code of the currency to compare prices in.</summary>
-    [FromQuery(Name = "currency")]
-    [Description("The currency to compare prices in. See /api/v1/currencies for the codes. Default: EUR.")]
-    public string? Currency { get; init; }
-
-    /// <summary>Gets the lowest price.</summary>
-    [FromQuery(Name = "minPrice")]
-    [Description("The lowest price, in the chosen currency.")]
-    public decimal? MinPrice { get; init; }
-
-    /// <summary>Gets the highest price.</summary>
-    [FromQuery(Name = "maxPrice")]
-    [Description("The highest price, in the chosen currency.")]
-    public decimal? MaxPrice { get; init; }
-
-    /// <summary>Gets whether offers must be in stock or out of stock.</summary>
-    [FromQuery(Name = "inStock")]
-    [Description("true for offers in stock, false for those out of stock.")]
-    public bool? InStock { get; init; }
-
-    /// <summary>Gets what to sort by.</summary>
-    [FromQuery(Name = "sortBy")]
-    [Description("What to sort by: Relevance (default), Price or Name.")]
-    public OfferSort? SortBy { get; init; }
-
-    /// <summary>Gets the direction to sort in.</summary>
-    [FromQuery(Name = "sortOrder")]
-    [Description("The direction to sort in: Ascending (default) or Descending. It has no effect on relevance.")]
-    public ListSortDirection? SortOrder { get; init; }
-
-    /// <summary>Gets the code of the chosen currency, or of the default one.</summary>
-    internal string CurrencyCode => Clean(Currency) ?? CurrencyCatalog.DefaultCode;
-
-    /// <summary>Removes surrounding spaces from a parameter.</summary>
-    /// <param name="value">The parameter.</param>
-    /// <returns>The text, or <see langword="null"/> if nothing is left.</returns>
-    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    /// <summary>Turns the parameters into a query. They must be valid.</summary>
+    /// <summary>Turns the parameters into a query.</summary>
     /// <returns>The query.</returns>
     internal OfferQuery ToQuery() => new(
-        Clean(Search) ?? string.Empty,
-        Clean(Shop),
-        Clean(Category),
-        CurrencyCode,
+        Search,
+        Shop,
+        Category,
+        Currency,
         MinPrice,
         MaxPrice,
         InStock,
-        SortBy ?? OfferSort.Relevance,
+        SortBy,
         SortOrder == ListSortDirection.Descending);
 }
