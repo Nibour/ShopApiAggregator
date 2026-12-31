@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Riok.Mapperly.Abstractions;
+using ShopApiAggregator.Api.Offers.Dto;
 using ShopApiAggregator.Domain.Offers;
 
 namespace ShopApiAggregator.Api.Offers;

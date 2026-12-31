@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Auth;
+namespace ShopApiAggregator.Api.Auth.Dto;
 
 /// <summary>The tokens of a login.</summary>
 /// <param name="AccessToken">Gives access to the other endpoints, sent as <c>Authorization: Bearer</c>.</param>

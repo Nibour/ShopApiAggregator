@@ -1,4 +1,5 @@
 using Riok.Mapperly.Abstractions;
+using ShopApiAggregator.Api.Currencies.Dto;
 using ShopApiAggregator.Domain.Currencies;
 
 namespace ShopApiAggregator.Api.Currencies;

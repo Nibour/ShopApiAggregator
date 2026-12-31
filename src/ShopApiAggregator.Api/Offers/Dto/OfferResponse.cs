@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Offers;
+namespace ShopApiAggregator.Api.Offers.Dto;
 
 /// <summary>An offer in the answer.</summary>
 /// <param name="Shop">The name of the shop.</param>

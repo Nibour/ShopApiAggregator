@@ -109,7 +109,7 @@ Approving this plan approves these:
 | | `Http` | What the HTTP clients of all sources share: the handlers and `SourceJson` |
 | | `Shops`, `Currencies` | One connector for each shop system, `ShopRepository` and its settings, Frankfurter |
 | | `Statistics`, `Auth` | The stores in memory, `AnomalyService`, `JwtIssuer` |
-| Api | One folder per feature | Endpoints, requests, answers and a mapper |
+| Api | One folder per feature | Endpoints and a mapper, with the requests and answers in `Dto` |
 
 ---
 

@@ -1,6 +1,6 @@
 using ShopApiAggregator.Domain.Statistics;
 
-namespace ShopApiAggregator.Api.Statistics;
+namespace ShopApiAggregator.Api.Statistics.Dto;
 
 /// <summary>The requests of one performance bucket in the answer.</summary>
 /// <param name="Name">The bucket.</param>

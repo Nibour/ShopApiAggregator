@@ -1,4 +1,5 @@
 using ShopApiAggregator.Api.Statistics;
+using ShopApiAggregator.Api.Statistics.Dto;
 using ShopApiAggregator.Domain.Statistics;
 
 namespace ShopApiAggregator.Api.Tests;

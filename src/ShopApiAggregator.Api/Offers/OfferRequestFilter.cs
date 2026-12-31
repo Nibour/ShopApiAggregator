@@ -1,3 +1,4 @@
+using ShopApiAggregator.Api.Offers.Dto;
 using ShopApiAggregator.Application.Currencies;
 using ShopApiAggregator.Application.Sources;
 

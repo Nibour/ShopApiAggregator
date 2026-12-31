@@ -6,8 +6,8 @@ The part that users see, and the project to start: the endpoints, and the checks
 
 | Folder or file | Contains |
 |---|---|
-| `Offers`, `Shops`, `Currencies`, `Statistics` | One folder for each endpoint, with its requests and answers, and a mapper between them and Domain. [Mapperly](https://mapperly.riok.app/) writes the code of the mappers at build time. |
-| `Auth` | The login and refresh endpoints, the check of the access tokens, and the login in the OpenAPI document |
+| `Offers`, `Shops`, `Currencies`, `Statistics` | One folder for each endpoint, with its requests and answers in `Dto`, and a mapper between them and Domain. [Mapperly](https://mapperly.riok.app/) writes the code of the mappers at build time. |
+| `Auth` | The login and refresh endpoints with their requests and answers in `Dto`, the check of the access tokens, and the login in the OpenAPI document |
 | `Telemetry` | The export of metrics |
 | `Program.cs` | Starts the application, and sets the order in which a request is handled |
 | `ConfigureServices.cs` | Registers the services of all projects |

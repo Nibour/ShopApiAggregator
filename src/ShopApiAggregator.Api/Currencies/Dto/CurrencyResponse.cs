@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Currencies;
+namespace ShopApiAggregator.Api.Currencies.Dto;
 
 /// <summary>A currency in the answer.</summary>
 /// <param name="Code">The code, as used in the <c>currency</c> parameter of an offer search.</param>

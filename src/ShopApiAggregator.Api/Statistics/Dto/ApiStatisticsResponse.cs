@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Statistics;
+namespace ShopApiAggregator.Api.Statistics.Dto;
 
 /// <summary>The requests to one external API in the answer.</summary>
 /// <param name="Name">The name of the external API.</param>

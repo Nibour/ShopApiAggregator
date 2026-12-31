@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Offers;
+namespace ShopApiAggregator.Api.Offers.Dto;
 
 /// <summary>The answer to an offer search.</summary>
 /// <param name="Offers">The offers. A shop that is unavailable adds none.</param>

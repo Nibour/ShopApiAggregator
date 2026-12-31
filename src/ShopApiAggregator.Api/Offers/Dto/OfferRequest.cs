@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ShopApiAggregator.Application.Currencies;
 using ShopApiAggregator.Domain.Offers;
 
-namespace ShopApiAggregator.Api.Offers;
+namespace ShopApiAggregator.Api.Offers.Dto;
 
 /// <summary>The parameters of an offer search.</summary>
 /// <param name="Search">The text to search for.</param>

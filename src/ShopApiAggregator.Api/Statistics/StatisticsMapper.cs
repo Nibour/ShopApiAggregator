@@ -1,4 +1,5 @@
 using Riok.Mapperly.Abstractions;
+using ShopApiAggregator.Api.Statistics.Dto;
 using ShopApiAggregator.Domain.Statistics;
 
 namespace ShopApiAggregator.Api.Statistics;

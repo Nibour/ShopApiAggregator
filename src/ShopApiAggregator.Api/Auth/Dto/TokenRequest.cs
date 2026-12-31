@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Api.Auth;
+namespace ShopApiAggregator.Api.Auth.Dto;
 
 /// <summary>A login.</summary>
 /// <param name="Username">The name of the user.</param>

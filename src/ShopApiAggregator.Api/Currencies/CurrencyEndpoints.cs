@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ShopApiAggregator.Api.Currencies.Dto;
 using ShopApiAggregator.Application.Currencies;
 
 namespace ShopApiAggregator.Api.Currencies;

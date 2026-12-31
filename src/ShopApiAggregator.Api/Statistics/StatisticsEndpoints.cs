@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using ShopApiAggregator.Api.Statistics.Dto;
 using ShopApiAggregator.Application.Statistics;
 
 namespace ShopApiAggregator.Api.Statistics;
