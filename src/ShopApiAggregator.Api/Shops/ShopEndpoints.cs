@@ -21,7 +21,5 @@ internal static class ShopEndpoints
     /// <returns>The shops.</returns>
     private static async Task<Ok<ShopsResponse>> GetShopsAsync(
         IShopRepository shops, CancellationToken cancellationToken) =>
-        TypedResults.Ok(new ShopsResponse((await shops.GetAllAsync(cancellationToken))
-            .Select(shop => new ShopResponse(shop.Name, shop.Website))
-            .ToList()));
+        TypedResults.Ok(new ShopsResponse((await shops.GetAllAsync(cancellationToken)).ToResponse()));
 }

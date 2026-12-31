@@ -1,5 +1,3 @@
-using ShopApiAggregator.Domain.Statistics;
-
 namespace ShopApiAggregator.Api.Statistics;
 
 /// <summary>The requests to one external API in the answer.</summary>
@@ -13,21 +11,4 @@ public sealed record ApiStatisticsResponse(
     long TotalRequests,
     long FailedRequests,
     double? AverageResponseTimeMs,
-    IReadOnlyList<BucketResponse> Buckets)
-{
-    /// <summary>Creates the answer for an external API.</summary>
-    /// <param name="statistics">The statistics of the API.</param>
-    /// <returns>The answer.</returns>
-    internal static ApiStatisticsResponse From(ApiStatistics statistics) => new(
-        statistics.Name,
-        statistics.TotalRequests,
-        statistics.FailedRequests,
-        Round(statistics.AverageResponseTimeMs),
-        statistics.Buckets.Select(BucketResponse.From).ToList());
-
-    /// <summary>Rounds a response time to one decimal, which is precise enough to compare APIs.</summary>
-    /// <param name="milliseconds">The response time.</param>
-    /// <returns>The rounded response time.</returns>
-    internal static double? Round(double? milliseconds) =>
-        milliseconds is { } value ? Math.Round(value, 1) : null;
-}
+    IReadOnlyList<BucketResponse> Buckets);

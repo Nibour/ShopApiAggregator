@@ -28,6 +28,6 @@ internal static class OfferEndpoints
     {
         var offers = await search.SearchAsync(request.ToQuery(), cancellationToken);
 
-        return TypedResults.Ok(new OffersResponse(offers.Select(OfferResponse.From).ToList()));
+        return TypedResults.Ok(new OffersResponse(offers.ToResponse()));
     }
 }

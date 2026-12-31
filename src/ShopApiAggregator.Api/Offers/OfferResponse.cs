@@ -1,5 +1,3 @@
-using ShopApiAggregator.Domain.Offers;
-
 namespace ShopApiAggregator.Api.Offers;
 
 /// <summary>An offer in the answer.</summary>
@@ -21,19 +19,4 @@ public sealed record OfferResponse(
     decimal? ConvertedPrice,
     string ConvertedCurrency,
     bool InStock,
-    Uri Url)
-{
-    /// <summary>Creates the answer for an offer.</summary>
-    /// <param name="priced">The offer.</param>
-    /// <returns>The answer.</returns>
-    internal static OfferResponse From(PricedOffer priced) => new(
-        priced.Offer.Shop,
-        priced.Offer.Name,
-        priced.Offer.Category,
-        priced.Offer.Price,
-        priced.Offer.Currency,
-        priced.ConvertedPrice,
-        priced.ConvertedCurrency,
-        priced.Offer.InStock,
-        priced.Offer.Url);
-}
+    Uri Url);

@@ -54,17 +54,4 @@ public sealed record OfferRequest(
             yield return new ValidationResult("minPrice must not be above maxPrice.", [nameof(MinPrice)]);
         }
     }
-
-    /// <summary>Turns the parameters into a query.</summary>
-    /// <returns>The query.</returns>
-    internal OfferQuery ToQuery() => new(
-        Search,
-        Shop,
-        Category,
-        Currency,
-        MinPrice,
-        MaxPrice,
-        InStock,
-        SortBy,
-        SortOrder == ListSortDirection.Descending);
 }

@@ -10,6 +10,7 @@
         <PackageReference Include="Microsoft.Bcl.Cryptography"/>
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol"/>
         <PackageReference Include="OpenTelemetry.Extensions.Hosting"/>
+        <PackageReference Include="Riok.Mapperly" PrivateAssets="all" ExcludeAssets="runtime"/>
         <PackageReference Include="Scalar.AspNetCore"/>
     </ItemGroup>
 

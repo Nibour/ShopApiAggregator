@@ -25,6 +25,6 @@ internal static class StatisticsEndpoints
     {
         var statistics = await report.GetAsync(cancellationToken);
 
-        return TypedResults.Ok(new StatisticsResponse(statistics.Select(ApiStatisticsResponse.From).ToList()));
+        return TypedResults.Ok(new StatisticsResponse(statistics.ToResponse()));
     }
 }

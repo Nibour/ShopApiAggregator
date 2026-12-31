@@ -543,17 +543,17 @@ IReadOnlyList<ShopResponse> ToResponse(this IReadOnlyList<Shop> shops)
 IReadOnlyList<CurrencyResponse> ToResponse(this IReadOnlyList<Currency> currencies)
 ```
 
-- [ ] **Step 1: Run** the Api tests. Expected: PASS. They compare whole answers, including the exact JSON of an offer, so they stay unchanged and no new test is needed.
-- [ ] **Step 2: Implement.** Add Mapperly with `PrivateAssets="all" ExcludeAssets="runtime"`. Every mapper has `[Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]`, so a field of an answer that nothing fills fails the build. Not mapped by name:
+- [x] **Step 1: Run** the Api tests. Expected: PASS. They compare whole answers, including the exact JSON of an offer, so they stay unchanged and no new test is needed.
+- [x] **Step 2: Implement.** Add Mapperly with `PrivateAssets="all" ExcludeAssets="runtime"`. Every mapper has `[Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]`, so a field of an answer that nothing fills fails the build. Not mapped by name:
   - `OfferResponse`: `[MapNestedProperties(nameof(PricedOffer.Offer))]`
   - `OfferQuery.Descending` from `SortOrder`, through a method that turns a `ListSortDirection` into a `bool`
   - `BucketResponse.Name` from `Bucket`
   - response times, rounded to one decimal by a method `double Round(double milliseconds)`
 
   All `From` methods and `OfferRequest.ToQuery` go.
-- [ ] **Step 3: Run** all tests. Expected: PASS.
-- [ ] **Step 4: Update the README of Api:** each feature folder also has its mapper.
-- [ ] **Step 5: Stop for the review.** Then commit: `Map the answers with Mapperly`
+- [x] **Step 3: Run** all tests. Expected: PASS.
+- [x] **Step 4: Update the README of Api:** each feature folder also has its mapper.
+- [x] **Step 5: Stop for the review.** Then commit: `Map the answers with Mapperly`
 
 ### Task 9: Login (points 2, 6, 7, 12, 13)
 

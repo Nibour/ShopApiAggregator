@@ -32,8 +32,6 @@ internal static class CurrencyEndpoints
                 statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        return TypedResults.Ok(new CurrenciesResponse(currencies
-            .Select(currency => new CurrencyResponse(currency.Code, currency.Name))
-            .ToList()));
+        return TypedResults.Ok(new CurrenciesResponse(currencies.ToResponse()));
     }
 }
