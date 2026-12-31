@@ -5,7 +5,7 @@ namespace ShopApiAggregator.Domain.Offers;
 /// <summary>What a user searches for, and how the offers are filtered and sorted.</summary>
 /// <param name="Search">The text to search for.</param>
 /// <param name="Shop">The only shop to search, or <see langword="null"/> for all shops.</param>
-/// <param name="Category">Text the category must contain, or <see langword="null"/> for any category.</param>
+/// <param name="Category">Text to find in the category, ignoring spaces around it, or <see langword="null"/>.</param>
 /// <param name="Currency">The code of the currency to compare prices in.</param>
 /// <param name="MinPrice">The lowest price in that currency, or <see langword="null"/> for no limit.</param>
 /// <param name="MaxPrice">The highest price in that currency, or <see langword="null"/> for no limit.</param>
@@ -42,7 +42,8 @@ public sealed record OfferQuery(
             .SelectMany(shopOffers => shopOffers.Index())
             .OrderBy(position => position.Index)
             .Select(position => position.Item)
-            .Where(offer => Category is null || offer.Category.Contains(Category, StringComparison.OrdinalIgnoreCase))
+            .Where(offer => Category is null
+                || offer.Category.Contains(Category.Trim(), StringComparison.OrdinalIgnoreCase))
             .Where(offer => InStock is null || offer.InStock == InStock)
             .Select(offer => new PricedOffer(offer, rates.Convert(offer.Price, offer.Currency, Currency), Currency))
             .Where(offer => MinPrice is null || offer.ConvertedPrice >= MinPrice)

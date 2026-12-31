@@ -108,6 +108,8 @@ public class OfferEndpointsTests
     [Arguments("search=rtx&minPrice=5&maxPrice=1", "minPrice", "maxPrice")]
     [Arguments("search=rtx&minPrice=99,90", "minPrice", "99.90")]
     [Arguments("search=rtx&maxPrice=99,90", "maxPrice", "99.90")]
+    [Arguments("search=rtx&minPrice=99,90&maxPrice=150", "minPrice", "99.90")]
+    [Arguments("search=rtx&minPrice=50&maxPrice=4,5", "maxPrice", "99.90")]
     [Arguments("search=rtx&currency=ZZZ", "currency", "/api/v1/currencies")]
     [Arguments("search=rtx&currency=Euro", "currency", "length of 3")]
     public async Task Search_InvalidInput_NamesTheParameter(string parameters, string field, string expectedHint)

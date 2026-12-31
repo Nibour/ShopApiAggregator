@@ -181,7 +181,7 @@ The response is a list of products:
 
 Caching, resilience and statistics apply to a new shop automatically.
 
-Settings are checked by annotations at startup. A shop that is incomplete, misspelled or can't be read stops the application with a message that names the setting. Two mistakes are not noticed there: two shops with the same name, which then show the same offers, and a Shopify shop without a currency, which is logged at its first search.
+Settings are checked by annotations at startup. A shop that is incomplete, misspelled or can't be read stops the application with a message that names the setting. Three mistakes are not noticed there: two shops with the same name, which then show the same offers, a Shopify shop without a currency, which is logged at its first search, and `FastBelowMs` above `SlowAboveMs`, after which no request counts as average.
 
 ## Endpoints
 
@@ -193,7 +193,7 @@ All errors are `ProblemDetails`. Every endpoint has OpenAPI metadata.
 |---|---|
 | `search` | Required, 2 to 100 characters |
 | `shop` | Only this shop. Upper and lower case don't matter. Other shops are not called. |
-| `category` | Offers whose category contains this text, ignoring case |
+| `category` | Offers whose category contains this text, ignoring case and spaces around it |
 | `currency` | Three-letter code of the currency to compare prices in, ignoring case. Default `EUR` |
 | `minPrice`, `maxPrice` | Price range in the chosen currency, both inclusive |
 | `inStock` | `true` or `false` |
@@ -230,8 +230,8 @@ Rules:
 - The answer is `200` even if every shop is unavailable, with an empty list.
 - `400` in three steps, each only if the one before found nothing:
   1. .NET can't read a value, such as `minPrice=abc` or `sortBy=nope`, or `search` is missing. Only the first is reported, with .NET's own message in `detail`.
-  2. The annotations find a `search` or `currency` of the wrong length, a negative price, or `minPrice` above `maxPrice`. All are reported by parameter in `errors`.
-  3. Our own filter finds an unknown `shop` (the message lists the shops), a comma in a price, which .NET would read as a thousands separator, or an unknown `currency` (the message points to `/api/v1/currencies`).
+  2. The annotations find a `search` or `currency` of the wrong length, or a negative price. All are reported by parameter in `errors`.
+  3. Our own filter finds an unknown `shop` (the message lists the shops), a comma in a price, which .NET would read as a thousands separator, `minPrice` above `maxPrice`, or an unknown `currency` (the message points to `/api/v1/currencies`).
 - The currency is checked against the currency list before any shop is called. If the list is unavailable, any three-letter code is accepted, and `convertedPrice` is `null` if we have no rate for it. `EUR` is always accepted.
 
 ### `GET /api/v1/shops` (JWT required)
@@ -349,7 +349,7 @@ When our limit is reached, no request is sent, and the search gets no offers fro
 
 ## Statistics
 
-- Measured in one HTTP handler that every request to a source passes through, so new sources are included without extra code.
+- Measured in one HTTP handler that every request to a source passes through. A new shop is included without extra code. A new kind of source has to pass its name along with each request, or its requests are not counted.
 - Each attempt that really leaves the application counts once, including retries. Cached answers and paused calls don't count.
 - Timeouts, connection errors and non-success answers count as requests and as failures, and their time is included. The time covers the whole answer, including the body. Requests cancelled because the caller left are not counted.
 - The store is safe for many simultaneous requests, and reading it returns a consistent picture for each source: the bucket counts always add up to the total.

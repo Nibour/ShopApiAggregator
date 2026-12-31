@@ -17,7 +17,7 @@ The part that users see, and the project to start: the endpoints, and the checks
 | `ShopApiAggregator.Api.http` | A ready-made request for every endpoint, filter and error |
 
 - Every endpoint is under `/api/v1` and needs a token, except the two that hand out tokens. This is set once for the whole group in `ConfigureApp.cs`.
-- .NET checks a search by the annotations in `OfferRequest`, before any shop is called. `OfferRequestFilter` adds what annotations can't express: unknown shops and currencies, and prices with a comma.
+- .NET checks a search by the annotations in `OfferRequest`, before any shop is called. `OfferRequestFilter` adds what annotations can't express: unknown shops and currencies, prices with a comma, and a `minPrice` above `maxPrice`.
 
 The endpoints are described in the [main README](../../README.md#endpoints).
 

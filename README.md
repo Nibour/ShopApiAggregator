@@ -90,7 +90,7 @@ All errors have the standard [`ProblemDetails`](https://www.rfc-editor.org/rfc/r
 }
 ```
 
-A value that can't be read, such as `minPrice=abc` or `sortBy=date`, is reported alone and in `detail`, for example `Failed to bind parameter "Nullable<decimal> MinPrice" from "abc".` Unknown shops and currencies, and prices with a comma, are reported once everything else is right.
+A value that can't be read, such as `minPrice=abc` or `sortBy=date`, is reported alone and in `detail`, for example `Failed to bind parameter "Nullable<decimal> MinPrice" from "abc".` Unknown shops and currencies, prices with a comma, and a `minPrice` above `maxPrice` are reported once everything else is right.
 
 ### `POST /api/v1/auth/token`
 
@@ -254,7 +254,7 @@ Each project has a short README about its purpose, its folders and where to star
 
 ## Settings
 
-The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.json). Each can be replaced by an environment variable with two underscores between the parts, such as `Http__RequestsPerMinute=10`. Times are written as `hh:mm:ss`; a number alone means days. Wrong settings stop the application at startup with a message that names the setting.
+The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.json). Each can be replaced by an environment variable with two underscores between the parts, such as `Http__RequestsPerMinute=10`. Times are written as `hh:mm:ss`; a number alone means days. Values that are missing or out of range stop the application at startup with a message that names the setting. Two mistakes go unnoticed: a misspelled name outside `ShopCatalog`, whose default then stays in use, and `Statistics:FastBelowMs` above `Statistics:SlowAboveMs`, after which no request counts as `Average`.
 
 | Setting | Default | Meaning |
 |---|---|---|

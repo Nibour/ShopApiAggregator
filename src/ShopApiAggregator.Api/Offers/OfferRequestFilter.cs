@@ -11,7 +11,8 @@ internal sealed class OfferRequestFilter(IShopRepository shops, CurrencyCatalog 
 {
     /// <inheritdoc/>
     /// <remarks>
-    /// .NET takes a comma for a thousands separator, so <c>99,90</c> would silently become 9990.
+    /// .NET takes a comma for a thousands separator, so <c>99,90</c> would silently become 9990. The two prices are
+    /// only compared if neither has a comma, because they could be wrong otherwise.
     /// The currency comes last, because checking it can take a request to an external API.
     /// </remarks>
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
@@ -25,6 +26,11 @@ internal sealed class OfferRequestFilter(IShopRepository shops, CurrencyCatalog 
         foreach (var price in prices.Where(price => query[price].ToString().Contains(',')))
         {
             errors[price] = [$"{price} must be a number, such as 99.90."];
+        }
+
+        if (errors.Count == 0 && request.MinPrice > request.MaxPrice)
+        {
+            errors["minPrice"] = ["minPrice must not be above maxPrice."];
         }
 
         var shopNames = (await shops.GetAllAsync(cancellationToken)).Select(shop => shop.Name).ToList();

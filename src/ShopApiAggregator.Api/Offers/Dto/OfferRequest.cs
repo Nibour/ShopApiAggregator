@@ -44,14 +44,4 @@ public sealed record OfferRequest(
     OfferSort SortBy = OfferSort.Relevance,
     [property: FromQuery(Name = "sortOrder")]
     [property: Description("The direction to sort in: Ascending (default) or Descending. It has no effect on relevance.")]
-    ListSortDirection SortOrder = ListSortDirection.Ascending) : IValidatableObject
-{
-    /// <inheritdoc/>
-    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
-    {
-        if (MinPrice > MaxPrice)
-        {
-            yield return new ValidationResult("minPrice must not be above maxPrice.", [nameof(MinPrice)]);
-        }
-    }
-}
+    ListSortDirection SortOrder = ListSortDirection.Ascending);

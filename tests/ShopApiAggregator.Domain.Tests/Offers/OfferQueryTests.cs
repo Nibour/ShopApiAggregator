@@ -38,7 +38,9 @@ public class OfferQueryTests
     }
 
     [Test]
-    public async Task Apply_CategoryGiven_MatchesPartOfText()
+    [Arguments("graphic")]
+    [Arguments(" graphic ")]
+    public async Task Apply_CategoryGiven_MatchesPartOfText(string category)
     {
         Offer[] shop =
         [
@@ -49,7 +51,7 @@ public class OfferQueryTests
             Offer("5", category: "")
         ];
 
-        var offers = (Query with { Category = "graphic" }).Apply([shop], Rates);
+        var offers = (Query with { Category = category }).Apply([shop], Rates);
 
         await Assert.That(Names(offers)).IsEquivalentTo(["1", "2", "3"]);
     }
