@@ -4,11 +4,8 @@ using ShopApiAggregator.Application.Offers;
 
 namespace ShopApiAggregator.Api.Offers;
 
-/// <summary>The endpoint that searches for offers.</summary>
 internal static class OfferEndpoints
 {
-    /// <summary>Maps the endpoint.</summary>
-    /// <param name="routes">The routes to add it to.</param>
     public static void MapOfferEndpoints(this IEndpointRouteBuilder routes) =>
         routes.MapGroup("/offers")
             .WithTags("Offers")
@@ -19,11 +16,6 @@ internal static class OfferEndpoints
             .WithDescription("A shop that is unavailable adds no offers, so an empty list can also mean that no shop answered.")
             .ProducesValidationProblem();
 
-    /// <summary>Searches for offers.</summary>
-    /// <param name="request">The parameters, already checked.</param>
-    /// <param name="search">Searches the shops.</param>
-    /// <param name="cancellationToken">Cancelled when the user leaves.</param>
-    /// <returns>The offers.</returns>
     private static async Task<Ok<OffersResponse>> SearchOffersAsync(
         [AsParameters] OfferRequest request, OfferSearch search, CancellationToken cancellationToken)
     {

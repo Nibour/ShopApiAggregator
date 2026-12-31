@@ -54,7 +54,7 @@ Approving this plan approves these:
 
 ## Global Constraints
 
-- `CLAUDE.md` applies to all code. Most easily missed: XML docs on private and internal members too, no comments inside member bodies, no `null!`, `CancellationToken` on every async endpoint, logging only through `LogTemplates`.
+- `CLAUDE.md` applies to all code. Most easily missed: XML docs on private and internal members too (except in `LogTemplates.cs` and the endpoint classes, which explain themselves), no comments inside member bodies, no `null!`, `CancellationToken` on every async endpoint, logging only through `LogTemplates`.
 - **A private method exists only if it is used more than once or has a meaning of its own.** Otherwise its code goes where it is used, and its explanation into the `<remarks>` of that member.
 - **Settings** are records that implement `ISettings` and are registered with `AddSettings<T>()`. Every check is an annotation on the property it belongs to, such as `[Required]`, `[Url]`, `[MinLength]` or our own `[Positive]`. There is no `.Validate(…)` and no check in a registration. What a library checks itself is left to it.
 - **Work on the branch `code-rework`.** Stop after every task without committing, so the project owner can review. Commit after they approve, then start the next task. Don't merge or push without being asked.
