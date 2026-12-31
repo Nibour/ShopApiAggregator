@@ -16,8 +16,7 @@ Applies to `src/`. Tests keep the guidance in the testing instructions.
 
 - **No comments inside member bodies.** Anything worth saying goes in an XML doc comment on the member that says it.
 - Document `private` and `internal` members — the analyzers only *require* docs on exposed elements, they do not object to more. Put the "why" in `<remarks>`.
-- If the explanation is about one statement rather than the whole member, extract that statement into a named private method and document that instead.
-- For logic inside lambdas or local functions where an XML doc comment is not applicable, extract the logic into a named private method and document that method instead.
+- If the explanation is about one statement, put it in the `<remarks>` of the member. Extract a private method only when it is used more than once or has a meaning of its own, never just to have a place for a comment.
 - Never state what the code already shows, and never narrate history — a past bug, a change, or an answer to a reviewer belongs in the commit message, where it cannot go stale.
 - Sole exception: the justification required beside a narrow analyzer suppression, which has nowhere else to live.
 

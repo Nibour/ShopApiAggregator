@@ -9,13 +9,21 @@ namespace ShopApiAggregator.Infrastructure.Tests.Sources;
 /// </remarks>
 internal sealed class PassThroughCache : HybridCache
 {
+    /// <summary>Gets the options of the last call.</summary>
+    public HybridCacheEntryOptions? Options { get; private set; }
+
     public override ValueTask<T> GetOrCreateAsync<TState, T>(
         string key,
         TState state,
         Func<TState, CancellationToken, ValueTask<T>> factory,
         HybridCacheEntryOptions? options = null,
         IEnumerable<string>? tags = null,
-        CancellationToken cancellationToken = default) => factory(state, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        Options = options;
+
+        return factory(state, cancellationToken);
+    }
 
     public override ValueTask SetAsync<T>(
         string key,

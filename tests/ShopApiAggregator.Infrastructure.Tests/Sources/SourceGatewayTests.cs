@@ -17,7 +17,7 @@ using ShopApiAggregator.Infrastructure.Sources;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Sources;
 
-public class CachedSourceGatewayTests : IAsyncDisposable
+public class SourceGatewayTests : IAsyncDisposable
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
@@ -27,7 +27,7 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     private readonly MetricCollector<long> results;
     private int fetches;
 
-    public CachedSourceGatewayTests()
+    public SourceGatewayTests()
     {
         provider = CreateProvider();
         gateway = provider.GetRequiredService<ISourceGateway>();
@@ -63,17 +63,15 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     }
 
     [Test]
-    public async Task GetAsync_LifetimePassed_FetchesAgain()
+    public async Task GetAsync_Lifetime_IsPassedToTheCache()
     {
-        await GetAsync("key", "value");
+        var cache = new PassThroughCache();
 
-        clock.Advance(TimeSpan.FromMinutes(9));
-        await GetAsync("key", "value");
-        await Assert.That(fetches).IsEqualTo(1);
+        await new CachedSourceGateway(new SourceGateway(), cache)
+            .GetAsync("Shop", "key", Lifetime, _ => Task.FromResult("value"), CancellationToken.None);
 
-        clock.Advance(TimeSpan.FromMinutes(2));
-        await GetAsync("key", "value");
-        await Assert.That(fetches).IsEqualTo(2);
+        await Assert.That(cache.Options?.Expiration).IsEqualTo(Lifetime);
+        await Assert.That(cache.Options?.LocalCacheExpiration).IsEqualTo(Lifetime);
     }
 
     [Test]
@@ -84,9 +82,9 @@ public class CachedSourceGatewayTests : IAsyncDisposable
         IReadOnlyList<Currency> currencies = [new("NZD", "New Zealand Dollar")];
         var rates = new ExchangeRates(new Dictionary<string, decimal> { ["EUR"] = 1m, ["INR"] = 99.73m });
 
-        await Assert.That(await GetTwiceAsync("offers", offers)).IsSameReferenceAs(offers);
-        await Assert.That(await GetTwiceAsync("currencies", currencies)).IsSameReferenceAs(currencies);
-        await Assert.That(await GetTwiceAsync("rates", rates)).IsSameReferenceAs(rates);
+        await Assert.That(await GetTwiceAsync("offers", offers)).IsEquivalentTo(offers);
+        await Assert.That(await GetTwiceAsync("currencies", currencies)).IsEquivalentTo(currencies);
+        await Assert.That((await GetTwiceAsync("rates", rates))?.Rates).IsEquivalentTo(rates.Rates);
         await Assert.That(fetches).IsEqualTo(3);
     }
 
@@ -245,22 +243,21 @@ public class CachedSourceGatewayTests : IAsyncDisposable
     [Test]
     public async Task GetAsync_FetchCancelledByCaller_DoesNotPause()
     {
-        var pause = provider.GetRequiredService<SourcePause>();
-        var uncachedGateway = new CachedSourceGateway(
-            new PassThroughCache(),
-            pause,
-            provider.GetRequiredService<SourceMetrics>(),
-            provider.GetRequiredService<ILogger<CachedSourceGateway>>());
+        var pausingGateway = new PausingSourceGateway(
+            new SourceGateway(),
+            provider.GetRequiredService<IOptions<HttpSettings>>(),
+            clock,
+            provider.GetRequiredService<ILogger<PausingSourceGateway>>());
         using var leaving = new CancellationTokenSource();
-        var call = uncachedGateway.GetAsync(
+        var call = pausingGateway.GetAsync(
             "Shop", "key", Lifetime, token => new TaskCompletionSource<string>().Task.WaitAsync(token), leaving.Token);
 
         await leaving.CancelAsync();
 
         await Assert.That(() => call).Throws<OperationCanceledException>();
-        await Assert.That(pause.IsPaused("Shop")).IsFalse();
         await Assert.That(Logs.Any(log => log.Level >= LogLevel.Warning)).IsFalse();
-        await AssertResultsAsync();
+        await Assert.That(await pausingGateway.GetAsync(
+            "Shop", "key", Lifetime, _ => Task.FromResult("value"), CancellationToken.None)).IsEqualTo("value");
     }
 
     [Test]
