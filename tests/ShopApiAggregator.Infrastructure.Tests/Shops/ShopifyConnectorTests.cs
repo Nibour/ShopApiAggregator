@@ -86,6 +86,15 @@ public class ShopifyConnectorTests
     }
 
     [Test]
+    public async Task SearchAsync_NoCurrencyInTheSettings_ThrowsNamingTheShop()
+    {
+        using var shop = new FakeShop(Products);
+
+        await Assert.That(() => SearchAsync(shop, currency: null))
+            .Throws<InvalidOperationException>().WithMessageContaining("Shop needs a currency");
+    }
+
+    [Test]
     public async Task SearchAsync_NoProducts_ReturnsEmptyList()
     {
         using var shop = new FakeShop("""{"resources":{"results":{"products":[]}}}""");
@@ -140,11 +149,7 @@ public class ShopifyConnectorTests
     }
 
     private static Task<IReadOnlyList<Offer>> SearchAsync(
-        FakeShop shop, string search = "rtx 5070", string currency = "INR", string address = Address) =>
-        new ShopifyConnector(
-                new Shop("Shop", new Uri(address)),
-                currency,
-                shop.Api.CreateClient<IShopifyApi>(SourceJson.CamelCase),
-                shop.Reader)
-            .SearchAsync(search, CancellationToken.None);
+        FakeShop shop, string search = "rtx 5070", string? currency = "INR", string address = Address) =>
+        new ShopifyConnector(shop.Api.CreateClient<IShopifyApi>(SourceJson.CamelCase), shop.Reader).SearchAsync(
+            new Shop("Shop", ShopKind.Shopify, new Uri(address), currency), search, CancellationToken.None);
 }

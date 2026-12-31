@@ -4,10 +4,9 @@ using ShopApiAggregator.Application.Sources;
 namespace ShopApiAggregator.Api.Offers;
 
 /// <summary>Rejects an offer search with wrong parameters before any shop is called.</summary>
-/// <param name="connectors">The shops that can be chosen.</param>
+/// <param name="shops">Contains the shops that can be chosen.</param>
 /// <param name="currencies">The currencies that can be chosen.</param>
-internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors, CurrencyCatalog currencies)
-    : IEndpointFilter
+internal sealed class OfferRequestFilter(IShopRepository shops, CurrencyCatalog currencies) : IEndpointFilter
 {
     /// <summary>The shortest text that can be searched for.</summary>
     private const int MinSearchLength = 2;
@@ -23,7 +22,7 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
         var errors = new Dictionary<string, string[]>();
 
         CheckSearch(request, errors);
-        CheckShop(request, errors);
+        await CheckShopAsync(request, errors, context.HttpContext.RequestAborted);
         CheckPrices(request, context.HttpContext.Request.Query, errors);
         CheckStock(request, context.HttpContext.Request.Query, errors);
         CheckEnum("sortBy", request.SortBy, context.HttpContext.Request.Query, errors);
@@ -156,14 +155,17 @@ internal sealed class OfferRequestFilter(IEnumerable<IShopConnector> connectors,
     /// <summary>Checks the shop.</summary>
     /// <param name="request">The parameters.</param>
     /// <param name="errors">Collects the errors.</param>
+    /// <param name="cancellationToken">Cancels the check.</param>
+    /// <returns>A task that ends with the check.</returns>
     /// <remarks>The shops come from the settings, so they can't be an enum.</remarks>
-    private void CheckShop(OfferRequest request, Dictionary<string, string[]> errors)
+    private async Task CheckShopAsync(
+        OfferRequest request, Dictionary<string, string[]> errors, CancellationToken cancellationToken)
     {
-        var shops = connectors.Select(connector => connector.Shop.Name).ToList();
+        var names = (await shops.GetAllAsync(cancellationToken)).Select(shop => shop.Name).ToList();
 
-        if (OfferRequest.Clean(request.Shop) is { } shop && !shops.Contains(shop, StringComparer.OrdinalIgnoreCase))
+        if (OfferRequest.Clean(request.Shop) is { } shop && !names.Contains(shop, StringComparer.OrdinalIgnoreCase))
         {
-            errors["shop"] = [DescribeChoices("shop", shops)];
+            errors["shop"] = [DescribeChoices("shop", names)];
         }
     }
 

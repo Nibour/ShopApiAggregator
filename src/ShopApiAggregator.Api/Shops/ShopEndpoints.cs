@@ -11,15 +11,17 @@ internal static class ShopEndpoints
     public static void MapShopEndpoints(this IEndpointRouteBuilder routes) =>
         routes.MapGroup("/shops")
             .WithTags("Shops")
-            .MapGet(string.Empty, GetShops)
+            .MapGet(string.Empty, GetShopsAsync)
             .WithName("GetShops")
             .WithSummary("Lists the shops that can be searched.");
 
     /// <summary>Lists the shops from the settings, without calling them.</summary>
-    /// <param name="connectors">One connector for each shop.</param>
+    /// <param name="shops">Contains the shops.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The shops.</returns>
-    private static Ok<ShopsResponse> GetShops(IEnumerable<IShopConnector> connectors) =>
-        TypedResults.Ok(new ShopsResponse(connectors
-            .Select(connector => new ShopResponse(connector.Shop.Name, connector.Shop.Website))
+    private static async Task<Ok<ShopsResponse>> GetShopsAsync(
+        IShopRepository shops, CancellationToken cancellationToken) =>
+        TypedResults.Ok(new ShopsResponse((await shops.GetAllAsync(cancellationToken))
+            .Select(shop => new ShopResponse(shop.Name, shop.Website))
             .ToList()));
 }

@@ -6,11 +6,13 @@ using ShopApiAggregator.Domain.Offers;
 namespace ShopApiAggregator.Application.Offers;
 
 /// <summary>Searches the shops and combines their offers into one list.</summary>
-/// <param name="connectors">One connector for each shop.</param>
+/// <param name="shops">Contains the shops.</param>
+/// <param name="connectors">One connector for each shop system.</param>
 /// <param name="rateSource">Provides the exchange rates.</param>
 /// <param name="gateway">Gets the data from the external APIs.</param>
 /// <param name="lifetimes">How long the data may be reused.</param>
 public sealed class OfferSearch(
+    IShopRepository shops,
     IEnumerable<IShopConnector> connectors,
     IExchangeRateSource rateSource,
     ISourceGateway gateway,
@@ -27,9 +29,9 @@ public sealed class OfferSearch(
     public async Task<IReadOnlyList<PricedOffer>> SearchAsync(OfferQuery query, CancellationToken cancellationToken)
     {
         var search = SearchText.Normalise(query.Search);
-        var shopTasks = connectors
-            .Where(connector => IsSelected(connector.Shop, query.Shop))
-            .Select(connector => SearchShopAsync(connector, search, cancellationToken))
+        var shopTasks = (await shops.GetAllAsync(cancellationToken))
+            .Where(shop => IsSelected(shop, query.Shop))
+            .Select(shop => SearchShopAsync(shop, search, cancellationToken))
             .ToList();
         var ratesTask = GetRatesAsync(cancellationToken);
 
@@ -115,17 +117,17 @@ public sealed class OfferSearch(
             : offers.OrderBy(offer => offer.Offer.Name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Gets one shop's offers.</summary>
-    /// <param name="connector">The connector for the shop.</param>
+    /// <param name="shop">The shop.</param>
     /// <param name="search">The normalised text to search for.</param>
     /// <param name="cancellationToken">Cancels the search.</param>
     /// <returns>The offers, or an empty list if the shop is unavailable.</returns>
     private async Task<IReadOnlyList<Offer>> SearchShopAsync(
-        IShopConnector connector, string search, CancellationToken cancellationToken) =>
+        Shop shop, string search, CancellationToken cancellationToken) =>
         await gateway.GetAsync(
-            connector.Shop.Name,
+            shop.Name,
             $"offers:{search}",
             lifetimes.Value.ShopResults,
-            token => connector.SearchAsync(search, token),
+            token => connectors.Single(connector => connector.Kind == shop.Kind).SearchAsync(shop, search, token),
             cancellationToken)
         ?? [];
 

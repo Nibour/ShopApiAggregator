@@ -14,9 +14,8 @@ public static class InfrastructureRegistration
 {
     /// <summary>Adds the shops, the exchange rates, and what they share: HTTP, cache, statistics and the check for slow APIs.</summary>
     /// <param name="services">The services to add to.</param>
-    /// <param name="configuration">The settings, from which the shops, the timeouts and the retry are read.</param>
+    /// <param name="configuration">The settings, from which the timeouts and the retry are read.</param>
     /// <returns>The same services.</returns>
-    /// <exception cref="InvalidOperationException">The settings of the shops are wrong.</exception>
     /// <remarks>It needs the services from <see cref="ApplicationRegistration.AddApplication"/>.</remarks>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration) =>
         services

@@ -1,4 +1,4 @@
-namespace ShopApiAggregator.Infrastructure.Shops;
+namespace ShopApiAggregator.Domain.Offers;
 
 /// <summary>The shop systems we can read.</summary>
 public enum ShopKind

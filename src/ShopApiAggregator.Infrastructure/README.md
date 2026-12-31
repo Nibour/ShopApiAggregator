@@ -6,7 +6,7 @@ Everything that talks to the external APIs: the shops, the exchange rates, and t
 
 | Folder | Contains |
 |---|---|
-| `Shops` | One connector for each shop system (`Shopify`, `WooCommerce`), and the registration of the shops from the settings |
+| `Shops` | One connector for each shop system (`Shopify`, `WooCommerce`), and `ShopRepository`, which reads the shops from the settings |
 | `Currencies` | Frankfurter, the source of the exchange rates |
 | `Sources` | The gateway to all sources: `SourceGateway` and the four decorators around it |
 | `Http` | What the HTTP clients of all sources share: timeouts, retry, limit, statistics and how JSON is read |

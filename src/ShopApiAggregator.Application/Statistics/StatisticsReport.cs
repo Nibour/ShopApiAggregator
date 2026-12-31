@@ -5,10 +5,9 @@ namespace ShopApiAggregator.Application.Statistics;
 
 /// <summary>Reports how the external APIs perform.</summary>
 /// <param name="store">Contains the statistics.</param>
-/// <param name="connectors">One connector for each shop.</param>
+/// <param name="shops">Contains the shops.</param>
 /// <param name="rates">The source of the exchange rates.</param>
-public sealed class StatisticsReport(
-    IStatisticsStore store, IEnumerable<IShopConnector> connectors, IExchangeRateSource rates)
+public sealed class StatisticsReport(IStatisticsStore store, IShopRepository shops, IExchangeRateSource rates)
 {
     /// <summary>Gets the statistics of every external API, including those that were never called.</summary>
     /// <param name="cancellationToken">Cancels loading.</param>
@@ -17,8 +16,8 @@ public sealed class StatisticsReport(
     {
         var recorded = (await store.GetAllAsync(cancellationToken)).ToDictionary(api => api.Name);
 
-        return connectors
-            .Select(connector => connector.Shop.Name)
+        return (await shops.GetAllAsync(cancellationToken))
+            .Select(shop => shop.Name)
             .Append(rates.Name)
             .Select(name => recorded.GetValueOrDefault(name) ?? new ApiStatistics(name))
             .ToList();

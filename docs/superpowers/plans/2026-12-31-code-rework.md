@@ -394,7 +394,7 @@ Today every shop is a connector that is built by hand at startup. Afterwards a s
 - Infrastructure: create `Shops/ShopCatalogSettings.cs`, `Shops/ShopRepository.cs`; modify `Shops/ShopSettings.cs`, `Shops/ShopRegistration.cs`, both connectors, `InfrastructureRegistration.cs`
 - Api: modify `Shops/ShopEndpoints.cs`, `Offers/OfferRequestFilter.cs`, `appsettings.json`
 - Test: rewrite `ShopRegistrationTests`; adapt `ShopifyConnectorTests`, `WooCommerceConnectorTests`, `InfrastructureRegistrationTests`, `OfferSearchTests`, `StatisticsReportTests`
-- Docs: `README.md` (the settings table and "Adding a shop"), the READMEs of Application and Infrastructure, spec ("Settings are validated at startup")
+- Docs: `README.md` (the settings table and "Adding a shop"), the READMEs of Domain, Application and Infrastructure, spec ("Settings are validated at startup")
 
 **Interfaces:**
 - Consumes: `IShopifyApi`, `IWooCommerceApi` and their registrations from Task 4.
@@ -422,11 +422,11 @@ public sealed record ShopCatalogSettings : ISettings // section "ShopCatalog"
 internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : IShopRepository
 ```
 
-- [ ] **Step 1: Write the tests.** In `ShopRegistrationTests`, `AddShops_ShopsInSettings_AreAllAvailable` reads both shops through `IShopRepository`, and `AddShops_NoShops_StopsTheStart` expects a message with `Shops`. `AddShops_WrongShop_StopsTheStartNamingTheSetting` changes the second shop and runs `IStartupValidator` (Review Focus 3). It searches `exception.ToString()`, because .NET puts the path into an inner exception:
+- [x] **Step 1: Write the tests.** In `ShopRegistrationTests`, `AddShops_ShopsInSettings_AreAllAvailable` reads both shops through `IShopRepository`, and `AddShops_NoShops_StopsTheStart` expects a message with `Shops`. `AddShops_WrongShop_StopsTheStartNamingTheSetting` changes the second shop and runs `IStartupValidator` (Review Focus 3). It searches `exception.ToString()`, because .NET puts the path into an inner exception:
 
   | Setting | Value | Text |
   |---|---|---|
-  | `Name`, `Kind`, `Address` | missing | `Name`, `Kind`, `Address` |
+  | `Name`, `Kind`, `Address` | missing | `parameter 'Name' has no matching config`, and so on |
   | `Kind` | `Magento` | `ShopCatalog:Shops:1:Kind` |
   | `Address` | `https://` | `ShopCatalog:Shops:1:Address` |
   | `Adress`, `Curency` (misspelled) | any | `Adress`, `Curency` |
@@ -434,9 +434,9 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
   | `Address` | `second.test`, `htps://second.test/` | `The Address field is not a valid` |
   | `Currency` | empty, `Rupees` | `The field Currency must be a string with a minimum length of 3` |
 
-  `ShopifyConnectorTests.SearchAsync_NoCurrencyInTheSettings_ThrowsNamingTheShop` expects an `InvalidOperationException` with `Shop needs a currency`. `InfrastructureRegistrationTests` also check that there is a connector for every `ShopKind`.
-- [ ] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Infrastructure.Tests`. Expected: FAIL, `IShopRepository` doesn't exist.
-- [ ] **Step 3: Implement.** `AddShops(this IServiceCollection services, IConfiguration configuration)` keeps the two Refit clients and has no logic left:
+  `ShopifyConnectorTests.SearchAsync_NoCurrencyInTheSettings_ThrowsNamingTheShop` expects an `InvalidOperationException` with `Shop needs a currency`. `InfrastructureRegistrationTests` also check that there is a connector for every `ShopKind`. In `OfferSearchTests`, `SearchAsync_ShopsOfTwoSystems_UsesTheConnectorOfEach` has one shop of each system, and each connector only knows its own.
+- [x] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Infrastructure.Tests`. Expected: FAIL, `IShopRepository` doesn't exist.
+- [x] **Step 3: Implement.** `AddShops(this IServiceCollection services, IConfiguration configuration)` keeps the two Refit clients and has no logic left:
 
   ```csharp
   services.AddSettings<ShopCatalogSettings>(binder => binder.ErrorOnUnknownConfiguration = true);
@@ -447,9 +447,9 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
   ```
 
   In `appsettings.json`, the list moves into its section: `"ShopCatalog": { "Shops": [ … ] }`. `OfferSearch` picks the connector whose `Kind` is that of the shop. In both connectors, `ToOffer` and its helpers move into `SearchAsync`, which is then the only method. `StatisticsReport` and the two Api classes use `IShopRepository`.
-- [ ] **Step 4: Run** all tests. Expected: PASS.
-- [ ] **Step 5: Update the documents.** README: `Shops` becomes `ShopCatalog:Shops`, and the last step of "Adding a shop" becomes: register the connector in `ShopRegistration.AddShops`. Spec: settings are checked by annotations at startup, and a shop that is incomplete or can't be read stops the application with a message that names the setting.
-- [ ] **Step 6: Stop for the review.** Then commit: `Read the shops like all other settings`
+- [x] **Step 4: Run** all tests. Expected: PASS.
+- [x] **Step 5: Update the documents.** README: `Shops` becomes `ShopCatalog:Shops`, and the last step of "Adding a shop" becomes: register the connector in `ShopRegistration.AddShops`. Spec: settings are checked by annotations at startup, and a shop that is incomplete or can't be read stops the application with a message that names the setting.
+- [x] **Step 6: Stop for the review.** Then commit: `Read the shops like all other settings`
 
 ### Task 6: Search rules in Domain (points 2, 5, 6, 7)
 

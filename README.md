@@ -256,7 +256,7 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Shops` | the three shops above | See [Adding a shop](#adding-a-shop) |
+| `ShopCatalog:Shops` | the three shops above | See [Adding a shop](#adding-a-shop) |
 | `ExchangeRates:Address` | `https://api.frankfurter.dev/` | The address of Frankfurter |
 | `Cache:ShopResults` | `00:10:00` | How long the offers of a shop are kept |
 | `Cache:ExchangeRates` | `06:00:00` | How long the exchange rates are kept |
@@ -288,7 +288,7 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 
 ## Adding a shop
 
-**Another Shopify or WooCommerce shop** needs only a new entry under `Shops` in the settings, and no code:
+**Another Shopify or WooCommerce shop** needs only a new entry under `ShopCatalog:Shops` in the settings, and no code:
 
 ```json
 {
@@ -299,15 +299,16 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 }
 ```
 
-`Currency` is only for Shopify, whose answers don't contain the currency. The cache, retries, pause, limit and statistics apply to the new shop automatically.
+`Currency` is only for Shopify, whose answers don't contain the currency. Without it, the shop adds no offers, and the log says why. Give every shop a name of its own, because two shops with the same name show the same offers.
+
+The cache, retries, pause, limit and statistics apply to the new shop automatically.
 
 **A shop with another system** needs a connector in `src/ShopApiAggregator.Infrastructure/Shops`:
 
-1. Add the system to `ShopKind`.
+1. Add the system to `ShopKind`, in the project Domain.
 2. Describe the shop's search in a Refit interface, like `IWooCommerceApi`. The parameter with `[Property(StatisticsHandler.Source)]` tells the statistics which shop is called.
-3. Register the interface in `ShopRegistration.AddShops`, like the other two. `AddSourceHandlers` adds the timeouts, retry, limit and statistics.
-4. Write a class that implements `IShopConnector`. It calls the interface and turns the answer into a list of `Offer`. `WooCommerceConnector` is a good example.
-5. Create the connector for the new kind in `ShopRegistration.CreateConnector`.
+3. Write a class that implements `IShopConnector`. It calls the interface and turns the answer into a list of `Offer`. `WooCommerceConnector` is a good example.
+4. Register both in `ShopRegistration.AddShops`, like the other two. `AddSourceHandlers` adds the timeouts, retry, limit and statistics.
 
 ## Tests
 

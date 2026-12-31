@@ -134,9 +134,6 @@ public class WooCommerceConnectorTests
 
     private static Task<IReadOnlyList<Offer>> SearchAsync(
         FakeShop shop, string search = "rtx 5070", string address = Address) =>
-        new WooCommerceConnector(
-                new Shop("Shop", new Uri(address)),
-                shop.Api.CreateClient<IWooCommerceApi>(SourceJson.SnakeCase),
-                shop.Reader)
-            .SearchAsync(search, CancellationToken.None);
+        new WooCommerceConnector(shop.Api.CreateClient<IWooCommerceApi>(SourceJson.SnakeCase), shop.Reader).SearchAsync(
+            new Shop("Shop", ShopKind.WooCommerce, new Uri(address), Currency: null), search, CancellationToken.None);
 }

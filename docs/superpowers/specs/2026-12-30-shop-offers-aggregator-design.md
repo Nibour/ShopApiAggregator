@@ -177,11 +177,11 @@ The response is a list of products:
 ### Adding a source
 
 - **Another Shopify or WooCommerce shop:** one new entry in settings. No code changes.
-- **A new kind of shop:** one connector in Infrastructure that implements the shop interface from Application, plus its registration.
+- **A new kind of shop:** a new `ShopKind`, and one connector in Infrastructure that implements the shop interface from Application, plus its registration.
 
 Caching, resilience and statistics apply to a new shop automatically.
 
-Settings are validated at startup. A missing address, a missing Shopify currency or a duplicate shop name stops the application with a clear message.
+Settings are checked by annotations at startup. A shop that is incomplete, misspelled or can't be read stops the application with a message that names the setting. Two mistakes are not noticed there: two shops with the same name, which then show the same offers, and a Shopify shop without a currency, which is logged at its first search.
 
 ## Endpoints
 

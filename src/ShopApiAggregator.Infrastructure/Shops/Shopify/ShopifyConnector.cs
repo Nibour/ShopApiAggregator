@@ -5,21 +5,26 @@ using ShopApiAggregator.Infrastructure.Http;
 
 namespace ShopApiAggregator.Infrastructure.Shops.Shopify;
 
-/// <summary>Searches a Shopify shop.</summary>
-/// <param name="shop">The shop.</param>
-/// <param name="currency">The code of the currency of the shop's prices, which its answers don't contain.</param>
+/// <summary>Searches the shops that run on Shopify.</summary>
 /// <param name="api">Sends the search to the shop.</param>
 /// <param name="reader">Reads the products.</param>
-internal sealed class ShopifyConnector(
-    Shop shop, string currency, IShopifyApi api, ProductReader reader) : IShopConnector
+internal sealed class ShopifyConnector(IShopifyApi api, ProductReader reader) : IShopConnector
 {
     /// <inheritdoc/>
-    public Shop Shop => shop;
+    public ShopKind Kind => ShopKind.Shopify;
 
     /// <inheritdoc/>
-    /// <remarks>The address of the shop may end with a slash or not.</remarks>
-    public async Task<IReadOnlyList<Offer>> SearchAsync(string search, CancellationToken cancellationToken)
+    /// <exception cref="InvalidOperationException">The settings of the shop contain no currency.</exception>
+    /// <remarks>
+    /// The address of the shop may end with a slash or not. Shopify's answers don't contain the currency, so it comes
+    /// from the settings. The query string of the links is removed, because Shopify only uses it to track which result
+    /// was clicked.
+    /// </remarks>
+    public async Task<IReadOnlyList<Offer>> SearchAsync(
+        Shop shop, string search, CancellationToken cancellationToken)
     {
+        var currency = shop.Currency?.ToUpperInvariant()
+            ?? throw new InvalidOperationException($"{shop.Name} needs a currency in the settings.");
         var response = await api.SearchProductsAsync(
             $"{shop.Website.AbsoluteUri.TrimEnd('/')}/search/suggest.json?resources[type]=product&resources[limit]=10",
             shop.Name,
@@ -27,24 +32,16 @@ internal sealed class ShopifyConnector(
             cancellationToken);
 
         return reader.ReadAll<ShopifyProduct>(
-            shop.Name, response.Resources.Results.Products, SourceJson.CamelCase, ToOffer);
+            shop.Name,
+            response.Resources.Results.Products,
+            SourceJson.CamelCase,
+            product => new Offer(
+                shop.Name,
+                product.Title,
+                product.Type,
+                decimal.Parse(product.Price, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
+                currency,
+                product.Available,
+                new Uri(shop.Website, product.Url.Split('?')[0])));
     }
-
-    /// <summary>Removes the query string from a link.</summary>
-    /// <param name="url">The link.</param>
-    /// <returns>The link without its query string.</returns>
-    /// <remarks>Shopify uses it to track which search result was clicked.</remarks>
-    private static string WithoutTracking(string url) => url.Split('?')[0];
-
-    /// <summary>Turns a product into an offer.</summary>
-    /// <param name="product">The product.</param>
-    /// <returns>The offer.</returns>
-    private Offer ToOffer(ShopifyProduct product) => new(
-        shop.Name,
-        product.Title,
-        product.Type,
-        decimal.Parse(product.Price, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture),
-        currency.ToUpperInvariant(),
-        product.Available,
-        new Uri(shop.Website, WithoutTracking(product.Url)));
 }

@@ -29,11 +29,16 @@ public class OfferSearchTests
         SortBy: OfferSort.Relevance,
         Descending: false);
 
+    private readonly IShopRepository shopRepository = Substitute.For<IShopRepository>();
+    private readonly IShopConnector connector = Substitute.For<IShopConnector>();
+    private readonly IShopConnector otherConnector = Substitute.For<IShopConnector>();
     private readonly IExchangeRateSource rateSource = Substitute.For<IExchangeRateSource>();
     private readonly FakeGateway gateway = new();
 
     public OfferSearchTests()
     {
+        connector.Kind.Returns(ShopKind.Shopify);
+        otherConnector.Kind.Returns(ShopKind.WooCommerce);
         rateSource.Name.Returns("Rates");
         rateSource.GetRatesAsync(Arg.Any<CancellationToken>()).Returns(
             new ExchangeRates(new Dictionary<string, decimal> { ["EUR"] = 1m, ["INR"] = 100m }));
@@ -46,8 +51,10 @@ public class OfferSearchTests
         var started = new List<string>();
         var first = Shop("A");
         var second = Shop("B");
-        first.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => WaitAsync<IReadOnlyList<Offer>>("A", []));
-        second.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => WaitAsync<IReadOnlyList<Offer>>("B", []));
+        connector.SearchAsync(first, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => WaitAsync<IReadOnlyList<Offer>>("A", []));
+        connector.SearchAsync(second, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => WaitAsync<IReadOnlyList<Offer>>("B", []));
         rateSource.GetRatesAsync(Arg.Any<CancellationToken>()).Returns(_ => WaitAsync("Rates", ExchangeRates.None));
 
         var search = Create(first, second).SearchAsync(Query, CancellationToken.None);
@@ -73,7 +80,7 @@ public class OfferSearchTests
 
         await Create(shop).SearchAsync(Query with { Search = " RTX   5070 " }, CancellationToken.None);
 
-        await shop.Received(1).SearchAsync("rtx 5070", Arg.Any<CancellationToken>());
+        await connector.Received(1).SearchAsync(shop, "rtx 5070", Arg.Any<CancellationToken>());
         await Assert.That(gateway.Calls).IsEquivalentTo(
         [
             ("A", "offers:rtx 5070", TimeSpan.FromMinutes(10)),
@@ -82,10 +89,23 @@ public class OfferSearchTests
     }
 
     [Test]
+    public async Task SearchAsync_ShopsOfTwoSystems_UsesTheConnectorOfEach()
+    {
+        var first = Shop("A", Offer("A1"));
+        var second = first with { Name = "B", Kind = ShopKind.WooCommerce };
+        otherConnector.SearchAsync(second, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([Offer("B1")]);
+
+        var offers = await Create(first, second).SearchAsync(Query, CancellationToken.None);
+
+        await Assert.That(Names(offers)).IsEquivalentTo(["A1", "B1"]);
+    }
+
+    [Test]
     public async Task SearchAsync_ShopFails_ReturnsOtherOffers()
     {
         var broken = Shop("A");
-        broken.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).ThrowsAsync(new HttpRequestException());
+        connector.SearchAsync(broken, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new HttpRequestException());
 
         var offers = await Create(broken, Shop("B", Offer("B1"))).SearchAsync(Query, CancellationToken.None);
 
@@ -124,7 +144,7 @@ public class OfferSearchTests
             .SearchAsync(Query with { Shop = "elitehubs" }, CancellationToken.None);
 
         await Assert.That(Names(offers)).IsEquivalentTo(["E1"]);
-        await other.DidNotReceive().SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await connector.DidNotReceive().SearchAsync(other, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -231,7 +251,7 @@ public class OfferSearchTests
     {
         using var caller = new CancellationTokenSource();
         var shop = Shop("A");
-        shop.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(async call =>
+        connector.SearchAsync(shop, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(async call =>
         {
             await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
 
@@ -244,20 +264,25 @@ public class OfferSearchTests
         await Assert.That(async () => await search).Throws<OperationCanceledException>();
     }
 
-    private static IShopConnector Shop(string name, params Offer[] offers)
-    {
-        var connector = Substitute.For<IShopConnector>();
-        connector.Shop.Returns(new Shop(name, new Uri("https://shop.test/")));
-        connector.SearchAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(offers);
-
-        return connector;
-    }
-
     private static Offer Offer(
         string name, decimal price = 100m, string currency = "INR", string category = "", bool inStock = true) =>
         new("Shop", name, category, price, currency, inStock, new Uri("https://shop.test/product"));
 
     private static IEnumerable<string> Names(IEnumerable<PricedOffer> offers) => offers.Select(offer => offer.Offer.Name);
 
-    private OfferSearch Create(params IShopConnector[] connectors) => new(connectors, rateSource, gateway, Lifetimes);
+    /// <summary>Creates a shop that always finds the same offers.</summary>
+    private Shop Shop(string name, params Offer[] offers)
+    {
+        var shop = new Shop(name, ShopKind.Shopify, new Uri("https://shop.test/"), "INR");
+        connector.SearchAsync(shop, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(offers);
+
+        return shop;
+    }
+
+    private OfferSearch Create(params Shop[] shops)
+    {
+        shopRepository.GetAllAsync(Arg.Any<CancellationToken>()).Returns(shops);
+
+        return new OfferSearch(shopRepository, [connector, otherConnector], rateSource, gateway, Lifetimes);
+    }
 }

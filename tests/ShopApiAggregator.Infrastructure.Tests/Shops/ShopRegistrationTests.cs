@@ -1,13 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ShopApiAggregator.Application;
+using Microsoft.Extensions.Options;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
-using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops;
-using ShopApiAggregator.Infrastructure.Shops.Shopify;
-using ShopApiAggregator.Infrastructure.Shops.WooCommerce;
-using ShopApiAggregator.Infrastructure.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Shops;
 
@@ -15,66 +11,68 @@ public class ShopRegistrationTests
 {
     private static readonly (string Setting, string Value)[] ValidSettings =
     [
-        ("Shops:0:Name", "First"),
-        ("Shops:0:Kind", "Shopify"),
-        ("Shops:0:Address", "https://first.test/"),
-        ("Shops:0:Currency", "NZD"),
-        ("Shops:1:Name", "Second"),
-        ("Shops:1:Kind", "Shopify"),
-        ("Shops:1:Address", "https://second.test/"),
-        ("Shops:1:Currency", "INR"),
-        ("Shops:2:Name", "Third"),
-        ("Shops:2:Kind", "WooCommerce"),
-        ("Shops:2:Address", "https://third.test/")
+        ("ShopCatalog:Shops:0:Name", "First"),
+        ("ShopCatalog:Shops:0:Kind", "Shopify"),
+        ("ShopCatalog:Shops:0:Address", "https://first.test/"),
+        ("ShopCatalog:Shops:0:Currency", "NZD"),
+        ("ShopCatalog:Shops:1:Name", "Second"),
+        ("ShopCatalog:Shops:1:Kind", "WooCommerce"),
+        ("ShopCatalog:Shops:1:Address", "https://second.test/")
     ];
 
     [Test]
-    public async Task AddShops_SecondShopifyShopInSettings_RegistersBoth()
+    public async Task AddShops_ShopsInSettings_AreAllAvailable()
     {
         await using var provider = CreateProvider(ValidSettings);
 
-        var connectors = provider.GetServices<IShopConnector>().ToList();
+        var shops = await provider.GetRequiredService<IShopRepository>().GetAllAsync(CancellationToken.None);
 
-        await Assert.That(connectors.Select(connector => connector.Shop)).IsEquivalentTo([
-            new Shop("First", new Uri("https://first.test/")),
-            new Shop("Second", new Uri("https://second.test/")),
-            new Shop("Third", new Uri("https://third.test/"))
+        await Assert.That(shops).IsEquivalentTo([
+            new Shop("First", ShopKind.Shopify, new Uri("https://first.test/"), "NZD"),
+            new Shop("Second", ShopKind.WooCommerce, new Uri("https://second.test/"), Currency: null)
         ]);
-        await Assert.That(connectors.Count(connector => connector is ShopifyConnector)).IsEqualTo(2);
-        await Assert.That(connectors.Count(connector => connector is WooCommerceConnector)).IsEqualTo(1);
+    }
+
+    /// <summary>
+    /// Changes one setting of the second shop, or removes it if the value is <see langword="null"/>. The message may be
+    /// that of an inner exception, because .NET names the setting only there.
+    /// </summary>
+    [Test]
+    [Arguments("Name", null, "parameter 'Name' has no matching config")]
+    [Arguments("Kind", null, "parameter 'Kind' has no matching config")]
+    [Arguments("Address", null, "parameter 'Address' has no matching config")]
+    [Arguments("Kind", "Magento", "'ShopCatalog:Shops:1:Kind'")]
+    [Arguments("Address", "https://", "'ShopCatalog:Shops:1:Address'")]
+    [Arguments("Adress", "https://second.test/", "'Adress'")]
+    [Arguments("Curency", "INR", "'Curency'")]
+    [Arguments("Name", "", "The Name field is required")]
+    [Arguments("Address", "second.test", "The Address field is not a valid")]
+    [Arguments("Address", "htps://second.test/", "The Address field is not a valid")]
+    [Arguments("Currency", "", "The field Currency must be a string with a minimum length of 3")]
+    [Arguments("Currency", "Rupees", "The field Currency must be a string with a minimum length of 3")]
+    public async Task AddShops_WrongShop_StopsTheStartNamingTheSetting(string setting, string? value, string message)
+    {
+        var changed = $"ShopCatalog:Shops:1:{setting}";
+        var settings = ValidSettings.Where(item => item.Setting != changed);
+        await using var provider = CreateProvider(value is null ? settings : settings.Append((changed, value)));
+        var startupCheck = provider.GetRequiredService<IStartupValidator>();
+
+        var exception = await Assert.That(startupCheck.Validate).Throws<Exception>();
+
+        await Assert.That(exception?.ToString()).Contains(message);
     }
 
     [Test]
-    [Arguments("Shops:1:Name", "", "Shops:1", "Name")]
-    [Arguments("Shops:1:Kind", "", "Second", "Kind")]
-    [Arguments("Shops:1:Kind", "Magento", "Shops:1", "Kind")]
-    [Arguments("Shops:1:Address", "", "Second", "Address")]
-    [Arguments("Shops:1:Address", "https://", "Shops:1", "Address")]
-    [Arguments("Shops:1:Address", "second.test", "Second", "Address")]
-    [Arguments("Shops:1:Address", "htps://second.test/", "Second", "Address")]
-    [Arguments("Shops:1:Currency", "", "Second", "Currency")]
-    [Arguments("Shops:1:Currency", "Rupees", "Second", "Currency")]
-    [Arguments("Shops:1:Name", "FIRST", "FIRST", "Name")]
-    [Arguments("Shops:1:Name", "frankfurter", "frankfurter", "Name")]
-    public async Task AddShops_InvalidSettings_ThrowsNamingTheProblem(
-        string setting, string value, string expectedShop, string expectedSetting)
+    public async Task AddShops_NoShops_StopsTheStart()
     {
-        var settings = ValidSettings.Select(item => item.Setting == setting ? (setting, value) : item).ToArray();
+        await using var provider = CreateProvider([]);
+        var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
-        await Assert.That(() => CreateProvider(settings))
-            .Throws<InvalidOperationException>()
-            .WithMessageContaining(expectedShop)
-            .And.WithMessageContaining(expectedSetting);
+        await Assert.That(startupCheck.Validate)
+            .Throws<OptionsValidationException>().WithMessageContaining("The field Shops must be");
     }
 
-    [Test]
-    public async Task AddShops_NoShops_Throws()
-    {
-        await Assert.That(() => CreateProvider())
-            .Throws<InvalidOperationException>().WithMessageContaining("Shops");
-    }
-
-    private static ServiceProvider CreateProvider(params (string Setting, string Value)[] settings)
+    private static ServiceProvider CreateProvider(IEnumerable<(string Setting, string Value)> settings)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection([new("Http:Resilience:Retry:MaxRetryAttempts", "1")])
@@ -83,10 +81,6 @@ public class ShopRegistrationTests
 
         return new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
-            .AddLogging()
-            .AddApplication()
-            .AddSourceHttp()
-            .AddRequestStatistics()
             .AddShops(configuration)
             .BuildServiceProvider();
     }

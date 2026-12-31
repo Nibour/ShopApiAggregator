@@ -20,14 +20,16 @@ public class InfrastructureRegistrationTests
     {
         await using var provider = CreateProvider();
 
-        var shops = provider.GetServices<IShopConnector>().Select(connector => connector.Shop);
+        var shops = await provider.GetRequiredService<IShopRepository>().GetAllAsync(CancellationToken.None);
         var statistics = await provider.GetRequiredService<StatisticsReport>().GetAsync(CancellationToken.None);
 
         await Assert.That(shops).IsEquivalentTo([
-            new Shop("Computer Lounge", new Uri("https://www.computerlounge.co.nz/")),
-            new Shop("EliteHubs", new Uri("https://elitehubs.com/")),
-            new Shop("Kryptronix", new Uri("https://kryptronix.in/"))
+            new Shop("Computer Lounge", ShopKind.Shopify, new Uri("https://www.computerlounge.co.nz/"), "NZD"),
+            new Shop("EliteHubs", ShopKind.Shopify, new Uri("https://elitehubs.com/"), "INR"),
+            new Shop("Kryptronix", ShopKind.WooCommerce, new Uri("https://kryptronix.in/"), Currency: null)
         ]);
+        await Assert.That(provider.GetServices<IShopConnector>().Select(connector => connector.Kind))
+            .IsEquivalentTo(Enum.GetValues<ShopKind>());
         await Assert.That(statistics.Select(api => api.Name))
             .IsEquivalentTo(["Computer Lounge", "EliteHubs", "Kryptronix", "Frankfurter"]);
         await Assert.That(provider.GetRequiredService<IExchangeRateSource>().Name).IsEqualTo("Frankfurter");

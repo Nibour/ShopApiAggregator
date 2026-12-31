@@ -16,7 +16,8 @@ These interfaces are implemented in [Infrastructure](../ShopApiAggregator.Infras
 
 | Interface | Purpose |
 |---|---|
-| `IShopConnector` | Searches one shop |
+| `IShopRepository` | Knows the shops |
+| `IShopConnector` | Searches the shops of one system, such as Shopify |
 | `IExchangeRateSource` | Gets the exchange rates and currencies |
 | `ISourceGateway` | The single way to get data from an external API: from the cache if possible, and not while the API is paused |
 | `IStatisticsStore` | Loads and saves the statistics, without knowing how they are calculated |
