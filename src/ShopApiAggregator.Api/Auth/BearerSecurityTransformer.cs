@@ -35,7 +35,9 @@ internal sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, I
     public Task TransformAsync(
         OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
-        if (NeedsToken(context.Description.ActionDescriptor.EndpointMetadata))
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+
+        if (metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any())
         {
             var scheme = new OpenApiSecuritySchemeReference(JwtBearerDefaults.AuthenticationScheme, context.Document);
             operation.Security = [new OpenApiSecurityRequirement { [scheme] = [] }];
@@ -43,10 +45,4 @@ internal sealed class BearerSecurityTransformer : IOpenApiDocumentTransformer, I
 
         return Task.CompletedTask;
     }
-
-    /// <summary>Checks whether an endpoint needs a token.</summary>
-    /// <param name="metadata">What is known about the endpoint.</param>
-    /// <returns><see langword="true"/> if it does.</returns>
-    private static bool NeedsToken(IList<object> metadata) =>
-        metadata.OfType<IAuthorizeData>().Any() && !metadata.OfType<IAllowAnonymous>().Any();
 }

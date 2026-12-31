@@ -380,7 +380,7 @@ The comparison rule itself lives in Domain, so it can be tested without a backgr
 
 - Only .NET's default compiler and analyzer rules apply. The project owner decided against StyleCop and the template's style files.
 - Warnings fail the build.
-- The compiler reports public members without XML documentation in `src/`, not in `tests/`.
+- The compiler reports public members without XML documentation in `src/`, not in `tests/`. Only `LogTemplates` is excluded, because its messages explain themselves.
 - The testing rules in `CLAUDE.md` rely on a `tests/Directory.Build.props`, which is added.
 
 Package versions are the latest stable ones, with no previews. Packages released together with .NET stay on their 10.x versions, even though 11.x exists.

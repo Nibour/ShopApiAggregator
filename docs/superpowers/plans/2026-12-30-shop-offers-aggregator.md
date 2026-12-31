@@ -1,5 +1,7 @@
 # Shop Offers Aggregator Implementation Plan
 
+> The code was reworked afterwards, so names and files here may be out of date. See the [plan of the rework](2026-12-31-code-rework.md).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** An ASP.NET Core API that searches three hardware shops at once, converts prices to a chosen currency, and reports how the external APIs perform.

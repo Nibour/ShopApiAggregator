@@ -599,19 +599,19 @@ static IServiceCollection AddAccessTokenCheck(this IServiceCollection services) 
 
 **Files:** whatever the checks find, and `docs/superpowers/plans/2026-12-30-shop-offers-aggregator.md` (one line at the top: the code was reworked afterwards, with a link to this plan).
 
-- [ ] **Step 1: Search the code** for what should be gone. Expected: one result, the address of Frankfurter in `ExchangeRateRegistration`.
+- [x] **Step 1: Search the code** for what should be gone. Expected: one result, the address of Frankfurter in `ExchangeRateRegistration`.
 
   ```bash
   grep -rnE 'JsonSerializerContext|lock \(|new Lock|GetRequiredService|\.Validate\(|\bFrom\(|null!' src --include=*.cs
   ```
 
-- [ ] **Step 2: Check every private method in `src/`** against the rule under Global Constraints, and every class against point 6.
-- [ ] **Step 3: Read all documents against the code.** This finds the names that no longer exist, expected: no result.
+- [x] **Step 2: Check every private method in `src/`** against the rule under Global Constraints, and every class against point 6.
+- [x] **Step 3: Read all documents against the code.** This finds the names that no longer exist, expected: no result.
 
   ```bash
   grep -nE 'SigningKeyProvider|\bTokenIssuer|CachedValue|RequestLimiter|CreateConnector|Http:(AttemptTimeout|TotalTimeout|RetryDelay)' README.md src/*/README.md tests/README.md docs/superpowers/specs/*.md .env.sample compose.yaml
   ```
 
-- [ ] **Step 4: Run all tests three times.** Expected: PASS, each in about 2 seconds. While preparing this plan, one run took 12 seconds. The cause is probably `MetricsTests`: on a busy computer, its flush can wait up to 10 seconds for an exporter without a collector.
-- [ ] **Step 5: Start the application** in Development and try everything that calls no shop: log in, refresh twice with the same token (`200`, then `401`), `/shops`, `/statistics`, and the offers with `search=a` and with `minPrice=abc` (`400`, and no error in the log).
-- [ ] **Step 6: Stop for the review.** Then commit: `Bring the documents up to date`
+- [x] **Step 4: Run all tests three times.** Expected: PASS, each in about 2 seconds. While preparing this plan, one run took 12 seconds. The cause is probably `MetricsTests`: on a busy computer, its flush can wait up to 10 seconds for an exporter without a collector.
+- [x] **Step 5: Start the application** in Development and try everything that calls no shop: log in, refresh twice with the same token (`200`, then `401`), `/shops`, `/statistics`, and the offers with `search=a` and with `minPrice=abc` (`400`, and no error in the log).
+- [x] **Step 6: Stop for the review.** Then commit: `Bring the documents up to date`
