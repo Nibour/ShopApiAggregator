@@ -101,18 +101,18 @@ A value that can't be read, such as `minPrice=abc` or `sortBy=date`, is reported
 Returns an access token that works for `expiresIn` seconds and a refresh token to renew it, or `401` if the login is wrong:
 
 ```json
-{ "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "q83vEjRW..." }
+{ "accessToken": "eyJhbGciOi...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "9F3A61C0..." }
 ```
 
 ### `POST /api/v1/auth/refresh`
 
 ```json
-{ "refreshToken": "q83vEjRW..." }
+{ "refreshToken": "9F3A61C0..." }
 ```
 
 Returns the same as the login, with a new access token and a new refresh token, or `401` if the refresh token is unknown, expired or already used.
 
-Each refresh token works once. If a used one is sent again, someone may have stolen it, so that login can't be renewed any more and the user has to log in again. Access tokens that were already handed out keep working until they expire.
+Each refresh token works once, and the answer contains the next one. Access tokens that were already handed out keep working until they expire.
 
 ### `GET /api/v1/offers`
 
@@ -199,9 +199,9 @@ The code follows Clean Architecture, so the compiler keeps the rules apart from 
 
 ```mermaid
 flowchart LR
-    Api["<b>Api</b><br/>endpoints, checks, login"] --> Application["<b>Application</b><br/>search, currency list,<br/>statistics"]
+    Api["<b>Api</b><br/>endpoints, checks"] --> Application["<b>Application</b><br/>search, currency list,<br/>statistics, login"]
     Api -. "registers at startup" .-> Infrastructure
-    Infrastructure["<b>Infrastructure</b><br/>shops, exchange rates, cache,<br/>HTTP, statistics store"] --> Application
+    Infrastructure["<b>Infrastructure</b><br/>shops, exchange rates, cache,<br/>HTTP, statistics store,<br/>tokens"] --> Application
     Application --> Domain["<b>Domain</b><br/>rules for offers, prices<br/>and statistics"]
 ```
 
@@ -246,10 +246,10 @@ Each project has a short README about its purpose, its folders and where to star
 
 | Project | Purpose |
 |---|---|
-| [Api](src/ShopApiAggregator.Api/README.md) | Endpoints, checks and login. This is the one to start. |
-| [Application](src/ShopApiAggregator.Application/README.md) | The search, the statistics, and the interfaces they need |
+| [Api](src/ShopApiAggregator.Api/README.md) | Endpoints and checks. This is the one to start. |
+| [Application](src/ShopApiAggregator.Application/README.md) | The search, the statistics, the login, and the interfaces they need |
 | [Domain](src/ShopApiAggregator.Domain/README.md) | The rules: combining, filtering and sorting offers, converting prices, and the statistics |
-| [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries, and where the statistics are kept |
+| [Infrastructure](src/ShopApiAggregator.Infrastructure/README.md) | The external APIs, cache, retries, where statistics and refresh tokens are kept, and how access tokens are created |
 | [Tests](tests/README.md) | One test project for each of the four |
 
 ## Settings

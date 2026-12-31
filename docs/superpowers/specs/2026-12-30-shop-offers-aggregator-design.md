@@ -95,10 +95,10 @@ Loading shop data on a schedule was ruled out: callers can search for anything, 
 ```
 src/
   ShopApiAggregator.Domain/          offers, exchange rates and statistics, with their rules
-  ShopApiAggregator.Application/     use cases, and the interfaces they need
+  ShopApiAggregator.Application/     use cases including the login, and the interfaces they need
   ShopApiAggregator.Infrastructure/  shop and exchange rate connectors, caching, resilience,
-                                     statistics store, anomaly background service
-  ShopApiAggregator.Api/             endpoints, validation, JWT, startup
+                                     statistics store, anomaly background service, tokens
+  ShopApiAggregator.Api/             endpoints, validation, check of the JWT, startup
 tests/
   ShopApiAggregator.Domain.Tests/
   ShopApiAggregator.Application.Tests/
@@ -292,8 +292,8 @@ Takes `{ "refreshToken": "..." }` and returns the same as the login, or `401`.
 
 - An access token works for 15 minutes and a refresh token for 7 days. Both are settings.
 - Each refresh token works once and is replaced by a new one, which starts a full lifetime again.
-- Sending a used one ends its login, because it may have been stolen. Other logins are not affected.
-- The newest token of each login is kept in memory, only as a hash. There is no database, so users have to log in again after a restart.
+- A used one is refused. It does not end the login of whoever holds the newest one, which keeps the store simple.
+- The refresh tokens that can still be used are kept in memory, only as hashes. There is no database, so users have to log in again after a restart.
 
 ## Calling the sources
 
@@ -399,7 +399,7 @@ TUnit, with NSubstitute for fakes, following the testing rules in `CLAUDE.md`. N
 - The request limit: no request beyond it, and no pause or statistics entry because of it.
 - Statistics: bucket limits, failures, and many simultaneous writes with correct totals.
 - Anomaly rule: above, exactly at and below the limit, too few requests, and logging once.
-- Refresh tokens: replacing, reuse, expiry, and unknown or unreadable tokens.
+- Refresh tokens: replacing, reuse, also at the same moment, expiry, and unknown tokens.
 
 **Integration tests**, in `ShopApiAggregator.Api.Tests`, run the whole API with faked external APIs:
 - a search across all sources, one shop down, and all shops down;

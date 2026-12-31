@@ -88,7 +88,13 @@ public class InfrastructureRegistrationTests
     /// <summary>Registers everything, and checks that nothing it needs is missing.</summary>
     private static ServiceProvider CreateProvider(params (string Setting, string Value)[] replaced)
     {
-        var configuration = TestSettings.Read(replaced);
+        var configuration = TestSettings.Read(
+        [
+            ("Auth:Username", "demo"),
+            ("Auth:Password", "demo"),
+            ("Auth:SigningKey", "0123456789abcdef0123456789abcdef"),
+            .. replaced
+        ]);
 
         return new ServiceCollection()
             .AddSingleton(configuration)

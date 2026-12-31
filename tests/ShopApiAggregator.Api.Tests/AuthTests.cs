@@ -129,7 +129,7 @@ public class AuthTests
     }
 
     [Test]
-    public async Task Refresh_UsedToken_ReturnsUnauthorizedAndEndsTheLogin()
+    public async Task Refresh_UsedToken_ReturnsUnauthorizedAndTheNewestStillWorks()
     {
         await using var factory = new ApiFactory();
         var used = GetRefreshToken(await LogInAsync(factory));
@@ -140,7 +140,7 @@ public class AuthTests
         using var afterwards = await PostRefreshRequestAsync(factory, newest);
 
         await AssertProblemAsync(usedAgain, HttpStatusCode.Unauthorized);
-        await AssertProblemAsync(afterwards, HttpStatusCode.Unauthorized);
+        await Assert.That(afterwards.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     /// <summary>Many clients send their old access token with every request, also with this one.</summary>

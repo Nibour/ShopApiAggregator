@@ -1,8 +1,8 @@
 # ShopApiAggregator.Infrastructure
 
-Everything that talks to the external APIs: the shops, the exchange rates, and the cache, retries, pauses, limits and statistics they share.
+Everything that talks to the external APIs: the shops, the exchange rates, and the cache, retries, pauses, limits and statistics they share. It also keeps the refresh tokens and creates the access tokens.
 
-**References:** [Application](../ShopApiAggregator.Application/README.md), whose interfaces it implements, and through it Domain. The main packages are Refit, HybridCache, Scrutor for the decorators, and Microsoft's HTTP resilience.
+**References:** [Application](../ShopApiAggregator.Application/README.md), whose interfaces it implements, and through it Domain. The main packages are Refit, HybridCache, Scrutor for the decorators, and Microsoft's HTTP resilience and JSON web tokens.
 
 | Folder | Contains |
 |---|---|
@@ -11,6 +11,7 @@ Everything that talks to the external APIs: the shops, the exchange rates, and t
 | `Sources` | The gateway to all sources: `SourceGateway` and the four decorators around it |
 | `Http` | What the HTTP clients of all sources share: timeouts, retry, limit, statistics and how JSON is read |
 | `Statistics` | The store that keeps the statistics in memory, and the background service that starts the check for slow APIs |
+| `Auth` | The store that keeps the refresh tokens in memory, and `JwtIssuer`, which creates the access tokens |
 
 A request to an external API passes these steps, in this order:
 

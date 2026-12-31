@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ShopApiAggregator.Application;
+using ShopApiAggregator.Infrastructure.Auth;
 using ShopApiAggregator.Infrastructure.Currencies;
 using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops;
@@ -9,10 +10,10 @@ using ShopApiAggregator.Infrastructure.Statistics;
 
 namespace ShopApiAggregator.Infrastructure;
 
-/// <summary>Registers everything that talks to the external APIs.</summary>
+/// <summary>Registers everything that talks to the external APIs, stores data or creates tokens.</summary>
 public static class InfrastructureRegistration
 {
-    /// <summary>Adds the shops, the exchange rates, and what they share: HTTP, cache, statistics and the check for slow APIs.</summary>
+    /// <summary>Adds the shops, the exchange rates and what they share, and the tokens of the login.</summary>
     /// <param name="services">The services to add to.</param>
     /// <param name="configuration">The settings, from which the timeouts and the retry are read.</param>
     /// <returns>The same services.</returns>
@@ -23,5 +24,6 @@ public static class InfrastructureRegistration
             .AddSourceGateway()
             .AddRequestStatistics()
             .AddShops(configuration)
-            .AddExchangeRates(configuration);
+            .AddExchangeRates(configuration)
+            .AddTokens();
 }

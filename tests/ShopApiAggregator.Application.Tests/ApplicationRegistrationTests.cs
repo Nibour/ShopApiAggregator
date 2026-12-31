@@ -61,6 +61,7 @@ public class ApplicationRegistrationTests
     [Arguments("Anomalies:Window", "-00:01:00", "Window must be above zero")]
     [Arguments("Anomalies:PercentAbove", "0", "PercentAbove must be above zero")]
     [Arguments("Anomalies:MinimumRequests", "0", "MinimumRequests must be above zero")]
+    [Arguments("Auth:TokenLifetime", "00:00:00", "TokenLifetime must be above zero")]
     public async Task AddApplication_SettingNotPositive_FailsAtStartupNamingTheSetting(
         string setting, string value, string problem)
     {
@@ -80,6 +81,12 @@ public class ApplicationRegistrationTests
     private static ServiceProvider CreateProvider(params (string Setting, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Auth:Username"] = "demo",
+                ["Auth:Password"] = "demo",
+                ["Auth:SigningKey"] = "0123456789abcdef0123456789abcdef"
+            })
             .AddInMemoryCollection(settings.Select(item => KeyValuePair.Create(item.Setting, (string?)item.Value)))
             .Build();
 

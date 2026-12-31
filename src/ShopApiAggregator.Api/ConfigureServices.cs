@@ -17,7 +17,7 @@ internal static class ConfigureServices
     public static IServiceCollection AddApiServices(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddHttpDefaults();
-        services.AddJwtLogin();
+        services.AddAccessTokenCheck();
         services.AddApplication();
         services.AddInfrastructure(configuration);
         services.AddMetricsExport();

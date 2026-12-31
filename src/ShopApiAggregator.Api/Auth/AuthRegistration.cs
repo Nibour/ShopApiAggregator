@@ -1,24 +1,19 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using ShopApiAggregator.Application.Settings;
+using ShopApiAggregator.Application.Auth;
 
 namespace ShopApiAggregator.Api.Auth;
 
-/// <summary>Registers the login.</summary>
+/// <summary>Registers the check of access tokens.</summary>
 internal static class AuthRegistration
 {
-    /// <summary>Adds the settings, the tokens and the check of every request.</summary>
+    /// <summary>Adds the check of the access token that every request needs.</summary>
     /// <param name="services">The services to add to.</param>
     /// <returns>The same services.</returns>
-    public static IServiceCollection AddJwtLogin(this IServiceCollection services)
+    public static IServiceCollection AddAccessTokenCheck(this IServiceCollection services)
     {
-        services.AddSettings<AuthSettings>();
-        services.TryAddSingleton(TimeProvider.System);
-        services.AddSingleton<RefreshTokenStore>();
-        services.AddSingleton<TokenIssuer>();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
             .Configure<IOptions<AuthSettings>>(ConfigureTokenCheck);

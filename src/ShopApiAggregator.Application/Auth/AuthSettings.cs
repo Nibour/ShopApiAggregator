@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ShopApiAggregator.Application.Settings;
 
-namespace ShopApiAggregator.Api.Auth;
+namespace ShopApiAggregator.Application.Auth;
 
 /// <summary>Who can log in, and what the tokens contain.</summary>
 public sealed record AuthSettings : ISettings

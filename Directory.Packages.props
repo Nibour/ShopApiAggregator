@@ -14,6 +14,7 @@
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16"/>
         <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16"/>
         <PackageVersion Include="Microsoft.Extensions.Options.DataAnnotations" Version="10.0.16"/>
+        <PackageVersion Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2"/>
         <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0"/>
         <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0"/>
         <PackageVersion Include="Refit.HttpClientFactory" Version="18.2.1"/>

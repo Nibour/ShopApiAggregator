@@ -26,7 +26,7 @@
 | 10 | No `Invalid` helper | .NET reports wrong shops itself | 5 |
 | 11 | No `SigningKeyProvider` | The key is a normal setting | 2 |
 | 12 | `ConcurrentDictionary` instead of `lock` | For logins, statistics and pauses | 1, 3, 9 |
-| 13 | Replaceable storage | `IStatisticsStore` and `ILoginStore` only load and save, and are asynchronous | 3, 9 |
+| 13 | Replaceable storage | `IStatisticsStore` and `IRefreshTokenStore` only load and save, and are asynchronous | 3, 9 |
 | 14 | No `JsonSerializerContext` | Two shared `JsonSerializerOptions` | 4 |
 
 ## Decisions
@@ -49,6 +49,7 @@ Approving this plan approves these:
 - **Retry:** `408 Request Timeout` is retried too, because the library counts it as temporary.
 - **Log:** when our own request limit is reached, Polly logs an error with the address of the API. So far, nothing was logged.
 - **Startup:** wrong settings still stop the application, now with .NET's own messages. Three mistakes are no longer noticed there, because no built-in annotation covers them: two shops with the same name (both then show the same offers), a Shopify shop without a currency (logged at its first search), and `FastBelowMs` above `SlowAboveMs`.
+- **Refresh tokens:** a used one is refused, as before, but no longer ends the login of whoever holds the newest one.
 - **Metrics** are always sent, to `http://localhost:4317` if no address is set. This follows from the owner's change to `MetricsRegistration.cs`. Nothing fails if no collector is there.
 
 ## Global Constraints
@@ -89,7 +90,7 @@ Approving this plan approves these:
 1. **`minPrice=99,90`** must give `400`, not a search from 9990. Task 7.
 2. **A shop that fails once** must be asked again after its pause, not be cached as empty. Task 1.
 3. **A misspelled key or unknown kind in `ShopCatalog:Shops`** must stop the start and name the setting, not make the shop disappear. Task 5.
-4. **The same refresh token sent twice at the same moment** must work once and end the login. Task 9.
+4. **The same refresh token sent twice at the same moment** must work once. Task 9.
 5. **`docker compose up` without a `.env` file** must start. Today it passes an empty signing key, which would now be refused. Task 2.
 
 ## Where things are afterwards
@@ -101,7 +102,7 @@ Approving this plan approves these:
 | Application | `Offers`, `Currencies` | `OfferSearch`, `CurrencyCatalog` |
 | | `Sources` | `ISourceGateway`, `IShopRepository`, `IShopConnector`, `IExchangeRateSource` |
 | | `Statistics` | `StatisticsRecorder`, `StatisticsReport`, `AnomalyMonitor`, `IStatisticsStore`, their settings |
-| | `Auth` | `LoginService`, `Login`, `LoginTokens`, `ILoginStore`, `IAccessTokenIssuer`, `AuthSettings` |
+| | `Auth` | `LoginService`, `LoginTokens`, `IRefreshTokenStore`, `IAccessTokenIssuer`, `AuthSettings` |
 | | `Settings` | `ISettings`, `AddSettings<T>()`, `[Positive]` |
 | | `Logging` | `LogTemplates` |
 | Infrastructure | `Sources` | The five gateways, `SourceMetrics` |
@@ -557,55 +558,42 @@ IReadOnlyList<CurrencyResponse> ToResponse(this IReadOnlyList<Currency> currenci
 
 ### Task 9: Login (points 2, 6, 7, 12, 13)
 
+A refresh token is a random text that works once. Refreshing removes it from the store and hands out a new one. The project owner chose this on 2026-12-31 over tokens that contain the id of their login: it is much less code, but a used token no longer ends the login of whoever holds the newest one.
+
 **Files:**
-- Application: create `Auth/LoginService.cs`, `Auth/Login.cs`, `Auth/LoginTokens.cs`, `Auth/ILoginStore.cs`, `Auth/IAccessTokenIssuer.cs`; move `AuthSettings.cs` from Api to `Auth/`; modify `ApplicationRegistration.cs`
-- Infrastructure: create `Auth/InMemoryLoginStore.cs`, `Auth/JwtIssuer.cs`; modify `InfrastructureRegistration.cs` and the project file
+- Application: create `Auth/LoginService.cs`, `Auth/LoginTokens.cs`, `Auth/IRefreshTokenStore.cs`, `Auth/IAccessTokenIssuer.cs`; move `AuthSettings.cs` from Api to `Auth/`; modify `ApplicationRegistration.cs`
+- Infrastructure: create `Auth/InMemoryRefreshTokenStore.cs`, `Auth/JwtIssuer.cs`, `Auth/TokenRegistration.cs`; modify `InfrastructureRegistration.cs` and the project file
 - Api: create `Auth/TokenMapper.cs`; modify `Auth/AuthEndpoints.cs`, `Auth/AuthRegistration.cs`, `ConfigureServices.cs`, the project file; delete `Auth/TokenIssuer.cs`, `Auth/RefreshTokenStore.cs`
 - Root: `Directory.Packages.props`
-- Test: create `LoginServiceTests` (Application) and `InMemoryLoginStoreTests` (Infrastructure); adapt `ApplicationRegistrationTests`, `InfrastructureRegistrationTests`; delete `RefreshTokenStoreTests`
+- Test: create `LoginServiceTests` (Application) and `InMemoryRefreshTokenStoreTests` (Infrastructure); adapt `AuthTests`, `ApplicationRegistrationTests`, `InfrastructureRegistrationTests`; delete `RefreshTokenStoreTests`
 - Docs: `README.md`, all READMEs in `src/`, spec
 
 **Interfaces:**
 - Produces:
 
 ```csharp
-public sealed record Login(Guid Id, byte[] SecretHash, DateTimeOffset ExpiresAt);
 public sealed record LoginTokens(string AccessToken, TimeSpan ExpiresIn, string RefreshToken);
-public interface ILoginStore
-    Task AddAsync(Login login, CancellationToken cancellationToken)
-    Task<Login?> FindAsync(Guid id, CancellationToken cancellationToken)
-    Task<bool> TryReplaceAsync(Login current, Login renewed, CancellationToken cancellationToken)
-    Task RemoveAsync(Guid id, CancellationToken cancellationToken)
+public interface IRefreshTokenStore
+    Task SaveAsync(string tokenHash, DateTimeOffset expiresAt, CancellationToken cancellationToken)
+    Task<bool> TryRemoveAsync(string tokenHash, CancellationToken cancellationToken)
 public interface IAccessTokenIssuer
     string Create(string username)
 public sealed class LoginService(
-    ILoginStore logins, IAccessTokenIssuer accessTokens, IOptions<AuthSettings> settings, TimeProvider time)
+    IRefreshTokenStore refreshTokens, IAccessTokenIssuer accessTokens, IOptions<AuthSettings> settings, TimeProvider time)
     Task<LoginTokens?> LogInAsync(string? username, string? password, CancellationToken cancellationToken)
     Task<LoginTokens?> RefreshAsync(string? refreshToken, CancellationToken cancellationToken)
 static IServiceCollection AddAccessTokenCheck(this IServiceCollection services) // instead of AddJwtLogin
 ```
 
-- [ ] **Step 1: Write `LoginServiceTests`** with a store in a `Dictionary`, a `FakeTimeProvider` and a lifetime of 7 days. They take over the cases of `RefreshTokenStoreTests`:
-  - `RefreshAsync_NewestToken_ReturnsANewOneEachTime`: three different tokens.
-  - `RefreshAsync_UsedToken_EndsOnlyThatLogin`: the used and the newest token give `null`, another login still works.
-  - `RefreshAsync_JustBeforeTheEnd_StartsAFullLifetimeAgain` and `RefreshAsync_AtTheEnd_ReturnsNull`.
-  - `RefreshAsync_UnknownToken_ReturnsNull`: `null`, an empty text, `abc`, `not a token!`, `a.b.c`, and 32 zeros followed by `.abc`.
-- [ ] **Step 2: Write `InMemoryLoginStoreTests`.**
-  - `TryReplaceAsync_LoginChangedMeanwhile_KeepsTheChange`: replacing the first version works once, and a second attempt with it returns `false`.
-  - `AddAsync_OtherLoginExpired_ForgetsIt`.
-  - `RefreshAsync_SameTokenAtTheSameTime_WorksOnceAndEndsTheLogin` (Review Focus 4): 200 rounds, each with 20 simultaneous calls through `LoginService`. Exactly one gets tokens, and its refresh token doesn't work afterwards.
-- [ ] **Step 3: Adapt the registration tests.** `AddApplication` now registers `AuthSettings` as well, so `ApplicationRegistrationTests` and `InfrastructureRegistrationTests` need a user, a password and a key for the startup check. `AuthTests` stay unchanged and prove that the login behaves as before.
-- [ ] **Step 4: Run** `dotnet build tests/ShopApiAggregator.Application.Tests`. Expected: FAIL, `LoginService` doesn't exist.
-- [ ] **Step 5: Implement `LoginService`.** A refresh token is `{id:N}.{secret}`, with a random secret of 64 hexadecimal digits, of which only the SHA-256 hash is stored. The order in `RefreshAsync` matters:
-  1. Unreadable or unknown: `null`.
-  2. Not expired, right secret, and `TryReplaceAsync` succeeds: the new tokens.
-  3. Anything else: remove the login and return `null`. This is what ends a login whose token was used twice, also at the same moment.
-
-  `LogInAsync` always compares both texts, as hashes and with `CryptographicOperations.FixedTimeEquals`, as today.
-- [ ] **Step 6: Implement the rest.** `InMemoryLoginStore(TimeProvider time)` uses a `ConcurrentDictionary<Guid, Login>`, replaces with `TryUpdate`, and forgets expired logins in `AddAsync`. `JwtIssuer(IOptions<AuthSettings> settings, TimeProvider time)` creates the same token as today. `TokenMapper` fills `TokenType` with `"Bearer"` and turns the lifetime into seconds. Add `Microsoft.IdentityModel.JsonWebTokens` 8.19.2 to Infrastructure, and move `Microsoft.Bcl.Cryptography` there from Api.
-- [ ] **Step 7: Run** all tests. Expected: PASS.
-- [ ] **Step 8: Update the documents:** the login is in Application, its store and the creation of access tokens in Infrastructure, and only the endpoints and the check of the tokens in Api. This concerns the diagram and the table "Projects" in `README.md`, the READMEs in `src/`, and the list of projects in the spec.
-- [ ] **Step 9: Stop for the review.** Then commit: `Move the login out of the API project`
+- [x] **Step 1: Write `LoginServiceTests`** with stand-ins for the store and the issuer: a correct login gives tokens and saves the hash of the refresh token with its expiry, a wrong one saves nothing, a known refresh token gives new tokens, and an unknown one `null`.
+- [x] **Step 2: Write `InMemoryRefreshTokenStoreTests`:** a token can be removed once, until just before its end, not at its end, not if it is unknown, and only once if several users try it at the same moment (Review Focus 4). Saving a token forgets the expired ones.
+- [x] **Step 3: Adapt the other tests.** `AddApplication` now registers `AuthSettings` as well, so the registration tests need a user, a password and a key for the startup check. In `AuthTests`, the newest token still works after a used one was refused. Nothing else changes there.
+- [x] **Step 4: Run** `dotnet build tests/ShopApiAggregator.Application.Tests`. Expected: FAIL, `LoginService` doesn't exist.
+- [x] **Step 5: Implement `LoginService`.** A refresh token has 64 random hexadecimal digits, of which only the SHA-256 hash is stored. `LogInAsync` always compares both texts, as hashes and with `CryptographicOperations.FixedTimeEquals`, as today.
+- [x] **Step 6: Implement the rest.** `InMemoryRefreshTokenStore(TimeProvider time)` uses a `ConcurrentDictionary` and removes with `TryRemove`. `JwtIssuer(IOptions<AuthSettings> settings, TimeProvider time)` creates the same token as today. `TokenMapper` fills `TokenType` with `"Bearer"` and turns the lifetime into seconds. Add `Microsoft.IdentityModel.JsonWebTokens` 8.19.2 to Infrastructure, and move `Microsoft.Bcl.Cryptography` there from Api.
+- [x] **Step 7: Run** all tests. Expected: PASS.
+- [x] **Step 8: Update the documents:** the login is in Application, its store and the creation of access tokens in Infrastructure, and only the endpoints and the check of the tokens in Api. A used refresh token is refused, but no longer ends the login.
+- [x] **Step 9: Stop for the review.** Then commit: `Move the login out of the API project`
 
 ### Task 10: Final check
 
@@ -621,7 +609,7 @@ static IServiceCollection AddAccessTokenCheck(this IServiceCollection services) 
 - [ ] **Step 3: Read all documents against the code.** This finds the names that no longer exist, expected: no result.
 
   ```bash
-  grep -nE 'SigningKeyProvider|\bTokenIssuer|RefreshTokenStore|CachedValue|RequestLimiter|CreateConnector|Http:(AttemptTimeout|TotalTimeout|RetryDelay)' README.md src/*/README.md tests/README.md docs/superpowers/specs/*.md .env.sample compose.yaml
+  grep -nE 'SigningKeyProvider|\bTokenIssuer|CachedValue|RequestLimiter|CreateConnector|Http:(AttemptTimeout|TotalTimeout|RetryDelay)' README.md src/*/README.md tests/README.md docs/superpowers/specs/*.md .env.sample compose.yaml
   ```
 
 - [ ] **Step 4: Run all tests three times.** Expected: PASS, each in about 2 seconds. While preparing this plan, one run took 12 seconds. The cause is probably `MetricsTests`: on a busy computer, its flush can wait up to 10 seconds for an exporter without a collector.
