@@ -26,14 +26,13 @@ public class SettingsRegistrationTests
     }
 
     [Test]
-    [Arguments("0", "Count must be above zero")]
-    [Arguments("11", "Count must not be above ten")]
-    public async Task AddSettings_AttributeOrAddedRuleBroken_FailsAtStartup(string count, string problem)
+    public async Task AddSettings_AnnotationViolated_FailsAtStartup()
     {
-        await using var provider = CreateProvider(("Sample:Count", count));
+        await using var provider = CreateProvider(("Sample:Count", "0"));
         var startupCheck = provider.GetRequiredService<IStartupValidator>();
 
-        await Assert.That(startupCheck.Validate).Throws<OptionsValidationException>().WithMessageContaining(problem);
+        await Assert.That(startupCheck.Validate)
+            .Throws<OptionsValidationException>().WithMessageContaining("Count must be above zero");
     }
 
     private static ServiceProvider CreateProvider(params (string Setting, string Value)[] settings)
@@ -42,7 +41,7 @@ public class SettingsRegistrationTests
             .AddInMemoryCollection(settings.Select(item => KeyValuePair.Create(item.Setting, (string?)item.Value)))
             .Build();
         var services = new ServiceCollection().AddSingleton<IConfiguration>(configuration);
-        services.AddSettings<SampleSettings>().Validate(sample => sample.Count <= 10, "Count must not be above ten.");
+        services.AddSettings<SampleSettings>();
 
         return services.BuildServiceProvider();
     }

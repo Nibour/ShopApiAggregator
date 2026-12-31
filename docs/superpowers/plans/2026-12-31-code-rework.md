@@ -193,7 +193,7 @@ static IServiceCollection AddSettings<TSettings>(this IServiceCollection service
 static IServiceCollection AddMetricsExport(this IServiceCollection services)       // had the configuration as second parameter
 ```
 
-- [ ] **Step 1: Change the tests:**
+- [x] **Step 1: Change the tests:**
 
   | Test | Change |
   |---|---|
@@ -205,13 +205,13 @@ static IServiceCollection AddMetricsExport(this IServiceCollection services)    
   | `AddMetricsExport_NoEndpoint_…`, `AddMetricsExport_IncompleteEndpoint_…` | Go, because the check they test goes |
 
   `MetricsTests` call `AddMetricsExport()` without the configuration.
-- [ ] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Api.Tests`. Expected: FAIL, `AddMetricsExport` needs an argument.
-- [ ] **Step 3: Remove the checks.** Every `.Validate(…)` goes, with its helper methods and constants. `HttpSettings.AttemptTimeout` and `TotalTimeout` get `[Positive]`. Polly checks the rest itself, until Task 4 at the first request and from then on at startup.
-- [ ] **Step 4: Make the signing key a normal setting.** `AuthSettings.SigningKey` gets `[Required]` and `[MinLength(32)]`. `TokenIssuer` and the check of the tokens create their `SymmetricSecurityKey` from it. `appsettings.Development.json` gets `"SigningKey": "only-for-development-0123456789abcdef"`, and `compose.yaml` uses the same text as default: `Auth__SigningKey: ${AUTH_SIGNING_KEY:-only-for-development-0123456789abcdef}`.
-- [ ] **Step 5: Change the metrics** as in the owner's stash: the check of the endpoint goes. `DescribeApplication` moves into `AddMetricsExport`, whose documentation says that metrics go to `http://localhost:4317` unless `OTEL_EXPORTER_OTLP_ENDPOINT` names another address.
-- [ ] **Step 6: Run** all tests. Expected: PASS. Then `docker compose config | grep SigningKey` without a `.env` file, expected: the key above (Review Focus 5).
-- [ ] **Step 7: Update the documents.** README: the row `Auth:SigningKey`, the paragraph "Outside Development", the known limit about tokens after a restart, and the paragraph about metrics. `.env.sample` and spec: Development uses a fixed key that everyone can read, so it must be replaced wherever others can reach the application. Spec: "only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set".
-- [ ] **Step 8: Stop for the review.** Then commit: `Check settings only through annotations`
+- [x] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Api.Tests`. Expected: FAIL, `AddMetricsExport` needs an argument.
+- [x] **Step 3: Remove the checks.** Every `.Validate(…)` goes, with its helper methods and constants. `HttpSettings.AttemptTimeout` and `TotalTimeout` get `[Positive]`. Polly checks the rest itself, until Task 4 at the first request and from then on at startup.
+- [x] **Step 4: Make the signing key a normal setting.** `AuthSettings.SigningKey` gets `[Required]` and `[MinLength(32)]`. `TokenIssuer` and the check of the tokens create their `SymmetricSecurityKey` from it. `appsettings.Development.json` gets `"SigningKey": "only-for-development-0123456789abcdef"`, and `compose.yaml` uses the same text as default: `Auth__SigningKey: ${AUTH_SIGNING_KEY:-only-for-development-0123456789abcdef}`.
+- [x] **Step 5: Change the metrics** as in the owner's stash: the check of the endpoint goes. `DescribeApplication` moves into `AddMetricsExport`, whose documentation says that metrics go to `http://localhost:4317` unless `OTEL_EXPORTER_OTLP_ENDPOINT` names another address.
+- [x] **Step 6: Run** all tests. Expected: PASS. Then `docker compose config | grep SigningKey` without a `.env` file, expected: the key above (Review Focus 5).
+- [x] **Step 7: Update the documents.** README: the row `Auth:SigningKey`, the paragraph "Outside Development", the known limit about tokens after a restart, and the paragraph about metrics. `.env.sample` and spec: Development uses a fixed key that everyone can read, so it must be replaced wherever others can reach the application. Spec: "only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set".
+- [x] **Step 8: Stop for the review.** Then commit: `Check settings only through annotations`
 
 ### Task 3: Statistics (points 2, 6, 7, 8, 12, 13)
 

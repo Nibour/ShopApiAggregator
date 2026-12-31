@@ -19,7 +19,7 @@ internal static class ConfigureServices
         services.AddJwtLogin();
         services.AddApplication();
         services.AddInfrastructure(configuration);
-        services.AddMetricsExport(configuration);
+        services.AddMetricsExport();
 
         return services;
     }

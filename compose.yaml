@@ -10,4 +10,4 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       Auth__Username: ${AUTH_USERNAME:-demo}
       Auth__Password: ${AUTH_PASSWORD:-demo}
-      Auth__SigningKey: ${AUTH_SIGNING_KEY:-}
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:-only-for-development-0123456789abcdef}

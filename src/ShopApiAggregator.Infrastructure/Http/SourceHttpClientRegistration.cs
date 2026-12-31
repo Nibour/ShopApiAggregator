@@ -16,22 +16,12 @@ internal static class SourceHttpClientRegistration
     /// <summary>How we introduce ourselves to the sources.</summary>
     private const string UserAgent = "ShopApiAggregator";
 
-    /// <summary>The shortest timeout Polly accepts.</summary>
-    private static readonly TimeSpan MinTimeout = TimeSpan.FromMilliseconds(10);
-
-    /// <summary>The longest timeout Polly accepts.</summary>
-    private static readonly TimeSpan MaxTimeout = TimeSpan.FromDays(1);
-
     /// <summary>Adds what all sources share: the settings and the request limiter.</summary>
     /// <param name="services">The services to add to.</param>
     /// <returns>The same services.</returns>
     public static IServiceCollection AddSourceHttp(this IServiceCollection services)
     {
-        services.AddSettings<HttpSettings>()
-            .ValidateTimeout(nameof(HttpSettings.AttemptTimeout), http => http.AttemptTimeout)
-            .ValidateTimeout(nameof(HttpSettings.TotalTimeout), http => http.TotalTimeout)
-            .ValidateWithinTotal(nameof(HttpSettings.AttemptTimeout), http => http.AttemptTimeout)
-            .ValidateWithinTotal(nameof(HttpSettings.RetryDelay), http => http.RetryDelay);
+        services.AddSettings<HttpSettings>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<RequestLimiter>();
 
@@ -78,32 +68,6 @@ internal static class SourceHttpClientRegistration
         return client;
     }
 
-    /// <summary>Requires a timeout to be one that Polly accepts.</summary>
-    /// <param name="builder">The settings to check.</param>
-    /// <param name="setting">The name of the timeout within the section.</param>
-    /// <param name="read">Reads the timeout.</param>
-    /// <returns>The same builder.</returns>
-    /// <remarks>
-    /// Polly itself only complains at the first request, and then every request fails. This is easy to run into,
-    /// because <c>20</c> means 20 days.
-    /// </remarks>
-    private static OptionsBuilder<HttpSettings> ValidateTimeout(
-        this OptionsBuilder<HttpSettings> builder, string setting, Func<HttpSettings, TimeSpan> read) =>
-        builder.Validate(
-            http => read(http) >= MinTimeout && read(http) <= MaxTimeout,
-            $"{NameOf(setting)} must be between 10 milliseconds and 1 day, written as hh:mm:ss.");
-
-    /// <summary>Requires a time to fit into the total timeout.</summary>
-    /// <param name="builder">The settings to check.</param>
-    /// <param name="setting">The name of the time within the section.</param>
-    /// <param name="read">Reads the time.</param>
-    /// <returns>The same builder.</returns>
-    private static OptionsBuilder<HttpSettings> ValidateWithinTotal(
-        this OptionsBuilder<HttpSettings> builder, string setting, Func<HttpSettings, TimeSpan> read) =>
-        builder.Validate(
-            http => read(http) <= http.TotalTimeout,
-            $"{NameOf(setting)} must not be longer than {NameOf(nameof(HttpSettings.TotalTimeout))}.");
-
     /// <summary>Sets up the timeouts and the retry.</summary>
     /// <param name="pipeline">The pipeline to set up.</param>
     /// <param name="context">Gives access to the services.</param>
@@ -138,9 +102,4 @@ internal static class SourceHttpClientRegistration
     private static bool IsTransient(Outcome<HttpResponseMessage> outcome) =>
         outcome.Exception is HttpRequestException or TimeoutRejectedException
         || outcome.Result?.StatusCode >= HttpStatusCode.InternalServerError;
-
-    /// <summary>Gets the full name of a setting, as it appears in the configuration.</summary>
-    /// <param name="setting">The name within the section.</param>
-    /// <returns>The full name.</returns>
-    private static string NameOf(string setting) => $"{HttpSettings.SectionName}:{setting}";
 }

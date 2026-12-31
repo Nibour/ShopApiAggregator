@@ -234,7 +234,7 @@ The fallback is to answer with what is available: results that are still in the 
 - **Our own request limit:** each API gets at most 30 requests per minute from us, across all users. A shop's own limit only shows once it is exceeded, so we stay well below it.
 - **Statistics:** every request that leaves the application counts, including retries and failures. Answers from the cache don't. They are kept in memory, as running totals.
 - **Slow APIs:** every minute, a background service compares each API's average response time of the last 5 minutes with its average since startup. If it is more than 50% higher, a warning is logged once, and a message when it is over. It needs at least 3 recent requests, because one slow request isn't a trend.
-- **Metrics:** with `OTEL_EXPORTER_OTLP_ENDPOINT` set, such as `http://localhost:4317`, OpenTelemetry metrics are sent there over gRPC. They include .NET's own HTTP metrics and `nibour.offers.source_results`, which counts how each source's data was obtained: `fetched`, `cached` or `unavailable`.
+- **Metrics:** OpenTelemetry metrics are sent over gRPC to `http://localhost:4317`, or to the address in `OTEL_EXPORTER_OTLP_ENDPOINT`. Nothing fails if no collector is there. They include .NET's own HTTP metrics and `nibour.offers.source_results`, which counts how each source's data was obtained: `fetched`, `cached` or `unavailable`.
 
 The reasons behind the design are described in more detail in the [design document](docs/superpowers/specs/2026-12-30-shop-offers-aggregator-design.md).
 
@@ -278,9 +278,9 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 | `Auth:TokenLifetime` | `00:15:00` | How long an access token works |
 | `Auth:RefreshTokenLifetime` | `7.00:00:00` | How long a refresh token works: 7 days, starting again with each new one |
 | `Auth:Username`, `Auth:Password` | none; `demo` in Development | The only user |
-| `Auth:SigningKey` | none | Signs the access tokens, at least 32 bytes |
+| `Auth:SigningKey` | none; a public one in Development | Signs the access tokens, at least 32 characters |
 
-**Outside Development**, the application doesn't start without a username, a password and a signing key. In Development, an empty signing key is replaced by a random one at every start.
+**Outside Development**, the application doesn't start without a username, a password and a signing key. The signing key for Development is in this repository, where everyone can read it and create valid tokens with it. Set your own wherever others can reach the application.
 
 **With Docker**, copy [.env.sample](.env.sample) to `.env` to set your own username, password and signing key. Git ignores `.env`.
 
@@ -319,5 +319,5 @@ The tests never call a real API and don't wait for real time to pass. They cover
 - The currency of a Shopify shop comes from the settings. If a shop shows visitors from your country another currency, its prices are read wrongly.
 - The answer doesn't say whether a shop was unavailable.
 - There is one user, and no limit on login attempts. Each login stays in memory until its refresh token expires.
-- Cache and statistics are kept in memory and are lost on restart. So are refresh tokens, and access tokens too unless a signing key is configured.
+- Cache and statistics are kept in memory and are lost on restart. So are refresh tokens.
 - The shops can change or block their public APIs at any time.

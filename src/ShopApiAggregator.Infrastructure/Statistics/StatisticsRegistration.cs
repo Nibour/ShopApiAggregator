@@ -19,7 +19,7 @@ internal static class StatisticsRegistration
     /// </remarks>
     public static IServiceCollection AddRequestStatistics(this IServiceCollection services)
     {
-        services.AddStatisticsSettings();
+        services.AddSettings<StatisticsSettings>();
         services.AddSettings<AnomalySettings>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<IStatisticsStore>(CreateStore);
@@ -37,19 +37,6 @@ internal static class StatisticsRegistration
         services.AddHostedService<AnomalyService>();
 
         return services;
-    }
-
-    /// <summary>Adds the limits between fast, average and slow.</summary>
-    /// <param name="services">The services to add to.</param>
-    private static void AddStatisticsSettings(this IServiceCollection services)
-    {
-        var fastBelow = $"{StatisticsSettings.SectionName}:{nameof(StatisticsSettings.FastBelowMs)}";
-        var slowAbove = $"{StatisticsSettings.SectionName}:{nameof(StatisticsSettings.SlowAboveMs)}";
-
-        services.AddSettings<StatisticsSettings>()
-            .Validate(
-                statistics => statistics.FastBelowMs <= statistics.SlowAboveMs,
-                $"{fastBelow} must not be above {slowAbove}.");
     }
 
     /// <summary>Creates a store that knows every source with an HTTP client.</summary>

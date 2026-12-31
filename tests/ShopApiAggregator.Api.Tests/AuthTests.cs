@@ -196,8 +196,8 @@ public class AuthTests
     [Test]
     [Arguments("Username", null, "The Username field is required")]
     [Arguments("Password", null, "The Password field is required")]
-    [Arguments("SigningKey", null, "Auth:SigningKey must have at least 32 bytes")]
-    [Arguments("SigningKey", "only-31-bytes-0123456789abcdefg", "Auth:SigningKey must have at least 32 bytes")]
+    [Arguments("SigningKey", null, "The SigningKey field is required")]
+    [Arguments("SigningKey", "only-31-bytes-0123456789abcdefg", "minimum length of '32'")]
     public async Task Start_ProductionWithoutKeyOrUser_Fails(string setting, string? value, string problem)
     {
         var settings = CreateProductionSettings();
@@ -227,7 +227,8 @@ public class AuthTests
     }
 
     [Test]
-    [Arguments("SigningKey", "too short", "Auth:SigningKey must have at least 32 bytes")]
+    [Arguments("SigningKey", "", "The SigningKey field is required")]
+    [Arguments("SigningKey", "too short", "minimum length of '32'")]
     [Arguments("TokenLifetime", "00:00:00", "TokenLifetime must be above zero")]
     [Arguments("RefreshTokenLifetime", "00:00:00", "RefreshTokenLifetime must be above zero")]
     [Arguments("Issuer", "", "The Issuer field is required")]

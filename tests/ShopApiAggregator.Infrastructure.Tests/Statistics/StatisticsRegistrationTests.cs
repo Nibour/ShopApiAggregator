@@ -50,7 +50,6 @@ public class StatisticsRegistrationTests
 
     [Test]
     [Arguments("Statistics:FastBelowMs", "0", "FastBelowMs must be above zero")]
-    [Arguments("Statistics:FastBelowMs", "201", "Statistics:FastBelowMs must not be above Statistics:SlowAboveMs")]
     [Arguments("Anomalies:Interval", "00:00:00", "Interval must be above zero")]
     [Arguments("Anomalies:Window", "-00:01:00", "Window must be above zero")]
     [Arguments("Anomalies:PercentAbove", "0", "PercentAbove must be above zero")]

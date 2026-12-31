@@ -281,7 +281,7 @@ Takes `{ "username": "...", "password": "..." }` and returns `{ "accessToken": "
 - This lets a reviewer get a token with one request, including when running in Docker.
 - The demo user, signing key, issuer, audience and lifetime come from settings.
 - Outside Development, the application refuses to start without a configured signing key and user.
-- In Development, the demo user is in `appsettings.Development.json`. If no signing key is configured, a random one is created at startup, so no key is ever committed. Tokens then stop working after a restart, which the README mentions.
+- In Development, the demo user and a fixed signing key are in `appsettings.Development.json`. Everyone can read that key, so it must be replaced wherever others can reach the application, which the README mentions.
 
 ### `POST /api/v1/auth/refresh` (public)
 
@@ -358,7 +358,7 @@ Separate from the statistics endpoint, which doesn't depend on them.
 
 - The metrics .NET already provides for incoming and outgoing HTTP requests are collected.
 - One metric is our own: `nibour.offers.source_results`, a counter with unit `{result}`. It counts how each source's data was obtained, using the tags `nibour.source.name` and `nibour.source.result`: `fetched` from the source, `cached`, or `unavailable`.
-- They are exported with OTLP over gRPC, only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Without it, nothing is sent and nothing fails.
+- They are exported with OTLP over gRPC, to `http://localhost:4317` or the address in `OTEL_EXPORTER_OTLP_ENDPOINT`. Nothing fails if no collector is there.
 - `service.version` comes from `InformationalVersion`, as `CLAUDE.md` asks. GitVersion, which `CLAUDE.md` expects to compute it, isn't set up here, so it is the version .NET produces by default.
 
 ## Anomaly check

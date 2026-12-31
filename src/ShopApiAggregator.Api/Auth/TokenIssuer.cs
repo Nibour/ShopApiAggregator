@@ -9,12 +9,10 @@ namespace ShopApiAggregator.Api.Auth;
 
 /// <summary>Checks logins and creates tokens.</summary>
 /// <param name="settings">The login settings.</param>
-/// <param name="signingKey">The key to sign access tokens with.</param>
 /// <param name="refreshTokens">Creates and checks the refresh tokens.</param>
 /// <param name="time">Tells the time.</param>
 internal sealed class TokenIssuer(
     IOptions<AuthSettings> settings,
-    SigningKeyProvider signingKey,
     RefreshTokenStore refreshTokens,
     TimeProvider time)
 {
@@ -69,7 +67,9 @@ internal sealed class TokenIssuer(
             IssuedAt = now,
             NotBefore = now,
             Expires = now + settings.Value.TokenLifetime,
-            SigningCredentials = new SigningCredentials(signingKey.Key, SecurityAlgorithms.HmacSha256)
+            SigningCredentials = new SigningCredentials(
+                new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.Value.SigningKey)),
+                SecurityAlgorithms.HmacSha256)
         });
     }
 }

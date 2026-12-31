@@ -37,13 +37,9 @@ public class SourceHttpClientRegistrationTests
     }
 
     [Test]
-    [Arguments("Http:AttemptTimeout", "00:00:00", "Http:AttemptTimeout must be between")]
-    [Arguments("Http:AttemptTimeout", "00:00:13", "Http:AttemptTimeout must not be longer than Http:TotalTimeout")]
-    [Arguments("Http:AttemptTimeout", "00:00:00.005", "Http:AttemptTimeout must be between")]
-    [Arguments("Http:TotalTimeout", "00:00:00", "Http:TotalTimeout must be between")]
-    [Arguments("Http:TotalTimeout", "20", "Http:TotalTimeout must be between")]
+    [Arguments("Http:AttemptTimeout", "00:00:00", "AttemptTimeout must be above zero")]
+    [Arguments("Http:TotalTimeout", "00:00:00", "TotalTimeout must be above zero")]
     [Arguments("Http:RetryDelay", "-00:00:01", "RetryDelay must be above zero")]
-    [Arguments("Http:RetryDelay", "00:00:13", "Http:RetryDelay must not be longer than Http:TotalTimeout")]
     [Arguments("Http:RequestsPerMinute", "0", "RequestsPerMinute must be above zero")]
     [Arguments("Http:DefaultPause", "00:00:00", "DefaultPause must be above zero")]
     [Arguments("Http:MaxPause", "00:00:00", "MaxPause must be above zero")]

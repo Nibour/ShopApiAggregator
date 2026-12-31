@@ -9,9 +9,11 @@ public sealed record HttpSettings : ISettings
     public static string SectionName => "Http";
 
     /// <summary>Gets the longest time one attempt may take, including reading the answer.</summary>
+    [Positive]
     public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Gets the longest time a request may take, including its retry.</summary>
+    [Positive]
     public TimeSpan TotalTimeout { get; init; } = TimeSpan.FromSeconds(12);
 
     /// <summary>Gets the approximate time to wait before the retry.</summary>

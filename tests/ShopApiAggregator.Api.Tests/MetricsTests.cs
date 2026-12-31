@@ -15,30 +15,11 @@ public class MetricsTests
     private const string UnusedEndpoint = "http://127.0.0.1:9";
 
     [Test]
-    [Arguments(null)]
-    [Arguments("")]
-    public async Task AddMetricsExport_NoEndpoint_RegistersNoMeterProvider(string? endpoint)
-    {
-        await using var provider = CreateServices(endpoint).BuildServiceProvider();
-
-        await Assert.That(provider.GetService<MeterProvider>()).IsNull();
-    }
-
-    [Test]
     public async Task AddMetricsExport_EndpointSet_RegistersMeterProvider()
     {
         await using var provider = CreateServices(UnusedEndpoint).BuildServiceProvider();
 
         await Assert.That(provider.GetService<MeterProvider>()).IsNotNull();
-    }
-
-    [Test]
-    [Arguments("localhost:4317")]
-    [Arguments("collector")]
-    public async Task AddMetricsExport_IncompleteEndpoint_Throws(string endpoint)
-    {
-        await Assert.That(() => { CreateServices(endpoint); })
-            .Throws<InvalidOperationException>().WithMessageContaining("OTEL_EXPORTER_OTLP_ENDPOINT");
     }
 
     [Test]
@@ -92,7 +73,7 @@ public class MetricsTests
         await Assert.That(factory.Services.GetService<MeterProvider>()).IsNotNull();
     }
 
-    private static IServiceCollection CreateServices(string? endpoint)
+    private static IServiceCollection CreateServices(string endpoint)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection([new("OTEL_EXPORTER_OTLP_ENDPOINT", endpoint)])
@@ -101,7 +82,7 @@ public class MetricsTests
         return new ServiceCollection()
             .AddMetrics()
             .AddSingleton<IConfiguration>(configuration)
-            .AddMetricsExport(configuration);
+            .AddMetricsExport();
     }
 
     /// <summary>Remembers which meters were exported, and for which application.</summary>

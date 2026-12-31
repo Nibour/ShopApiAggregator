@@ -9,9 +9,6 @@ public sealed record AuthSettings : ISettings
     /// <inheritdoc/>
     public static string SectionName => "Auth";
 
-    /// <summary>The shortest signing key, in bytes, that is safe for the algorithm the tokens use.</summary>
-    public const int MinSigningKeyBytes = 32;
-
     /// <summary>Gets the application that hands out the tokens.</summary>
     [Required]
     public string Issuer { get; init; } = "ShopApiAggregator";
@@ -36,6 +33,8 @@ public sealed record AuthSettings : ISettings
     [Required]
     public string Password { get; init; } = string.Empty;
 
-    /// <summary>Gets the secret text that tokens are signed with. It can only be empty in Development.</summary>
+    /// <summary>Gets the secret text that tokens are signed with.</summary>
+    [Required]
+    [MinLength(32)]
     public string SigningKey { get; init; } = string.Empty;
 }
