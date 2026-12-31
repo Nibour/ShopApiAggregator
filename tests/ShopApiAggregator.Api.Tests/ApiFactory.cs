@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 
 namespace ShopApiAggregator.Api.Tests;
 
@@ -37,13 +38,14 @@ internal sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(Environment);
-        builder.UseSetting("Http:RetryDelay", "00:00:00.001");
+        builder.UseSetting("Http:Resilience:Retry:Delay", "00:00:00.001");
         foreach (var (name, value) in Settings)
         {
             builder.UseSetting(name, value);
         }
 
-        builder.ConfigureTestServices(services => services.ConfigureHttpClientDefaults(
-            client => client.ConfigurePrimaryHttpMessageHandler(() => ExternalApis)));
+        // Refit sets the network handler of each client itself, so the stand-in must be set after that.
+        builder.ConfigureTestServices(services => services.PostConfigureAll<HttpClientFactoryOptions>(options =>
+            options.HttpMessageHandlerBuilderActions.Add(client => client.PrimaryHandler = ExternalApis)));
     }
 }

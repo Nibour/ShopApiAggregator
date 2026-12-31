@@ -45,16 +45,6 @@ public class ShopRegistrationTests
     }
 
     [Test]
-    public async Task AddShops_ValidSettings_GivesEachShopItsOwnClient()
-    {
-        await using var provider = CreateProvider(ValidSettings);
-
-        using var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient("Second");
-
-        await Assert.That(client.BaseAddress).IsEqualTo(new Uri("https://second.test/"));
-    }
-
-    [Test]
     [Arguments("Shops:1:Name", "", "Shops:1", "Name")]
     [Arguments("Shops:1:Kind", "", "Second", "Kind")]
     [Arguments("Shops:1:Kind", "Magento", "Shops:1", "Kind")]
@@ -87,6 +77,7 @@ public class ShopRegistrationTests
     private static ServiceProvider CreateProvider(params (string Setting, string Value)[] settings)
     {
         var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Http:Resilience:Retry:MaxRetryAttempts", "1")])
             .AddInMemoryCollection(settings.Select(item => KeyValuePair.Create(item.Setting, (string?)item.Value)))
             .Build();
 

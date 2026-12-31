@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Polly.RateLimiting;
 using Refit;
 using ShopApiAggregator.Application.Logging;
 using ShopApiAggregator.Application.Sources;
@@ -47,7 +48,8 @@ internal sealed class PausingSourceGateway(
             return await gateway.GetAsync(source, key, lifetime, fetch, cancellationToken);
         }
         catch (Exception exception) when (
-            !cancellationToken.IsCancellationRequested && exception.GetBaseException() is not RequestLimitReachedException)
+            !cancellationToken.IsCancellationRequested
+            && exception.GetBaseException() is not RateLimiterRejectedException)
         {
             var now = time.GetUtcNow();
             var retryAfter = (exception as ApiException)?.Headers.RetryAfter;

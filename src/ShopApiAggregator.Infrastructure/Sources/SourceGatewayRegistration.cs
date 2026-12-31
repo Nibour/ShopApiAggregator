@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ShopApiAggregator.Application.Settings;
 using ShopApiAggregator.Application.Sources;
@@ -23,7 +22,6 @@ internal static class SourceGatewayRegistration
         services.AddOptions<MemoryCacheOptions>().Configure<IOptions<CacheSizeSettings>>(
             (memory, settings) => memory.SizeLimit = settings.Value.SizeLimitBytes);
 
-        services.TryAddSingleton(TimeProvider.System);
         services.AddMetrics();
         services.AddHybridCache();
         services.AddSingleton<SourceMetrics>();

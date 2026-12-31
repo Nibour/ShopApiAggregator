@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using Refit;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Sources;
@@ -11,6 +10,3 @@ internal interface ITestApi
 }
 
 internal sealed record TestAnswer(string Text);
-
-[JsonSerializable(typeof(TestAnswer))]
-internal sealed partial class TestApiJson : JsonSerializerContext;

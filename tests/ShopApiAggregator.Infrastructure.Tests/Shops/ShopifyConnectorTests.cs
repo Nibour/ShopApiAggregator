@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Refit;
 using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops.Shopify;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Shops;
@@ -21,7 +22,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_Products_ReturnsOffers()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         var offers = await SearchAsync(shop);
 
@@ -40,7 +41,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_BrokenOrUnpricedProducts_SkipsAndLogsThem()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         var offers = await SearchAsync(shop);
 
@@ -53,7 +54,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_NoReadableProduct_Throws()
     {
-        using var shop = new FakeShop(Address, """
+        using var shop = new FakeShop("""
             {"resources":{"results":{"products":[
              {"title":"Renamed price","type":"Graphic Card","amount":"10.00","available":true,"url":"/products/a"},
              {"title":"Renamed price","type":"Graphic Card","amount":"20.00","available":true,"url":"/products/b"}]}}}
@@ -65,7 +66,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_OnlyUnpricedProducts_ReturnsEmptyList()
     {
-        using var shop = new FakeShop(Address, """
+        using var shop = new FakeShop("""
             {"resources":{"results":{"products":[
              {"title":"Call for price","type":"Graphic Card","price":"0.00","available":true,"url":"/products/a"},
              {"title":"Call for price","type":"Graphic Card","price":"","available":true,"url":"/products/b"}]}}}
@@ -77,7 +78,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_LowerCaseCurrency_ReturnsUpperCase()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         var offers = await SearchAsync(shop, currency: "inr");
 
@@ -87,7 +88,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_NoProducts_ReturnsEmptyList()
     {
-        using var shop = new FakeShop(Address, """{"resources":{"results":{"products":[]}}}""");
+        using var shop = new FakeShop("""{"resources":{"results":{"products":[]}}}""");
 
         await Assert.That(await SearchAsync(shop)).IsEmpty();
     }
@@ -98,7 +99,7 @@ public class ShopifyConnectorTests
     [Arguments("""{"resources":{"results":{"products":null}}}""")]
     public async Task SearchAsync_UnexpectedJson_Throws(string answer)
     {
-        using var shop = new FakeShop(Address, answer);
+        using var shop = new FakeShop(answer);
 
         await Assert.That(() => SearchAsync(shop)).Throws<ApiException>();
     }
@@ -106,7 +107,7 @@ public class ShopifyConnectorTests
     [Test]
     public async Task SearchAsync_SpecialCharacters_AreEncoded()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         await SearchAsync(shop, "rtx 5070 & ü+");
 
@@ -116,8 +117,34 @@ public class ShopifyConnectorTests
             .Contains("resources[type]=product&resources[limit]=10");
     }
 
+    [Test]
+    public async Task SearchAsync_Products_NamesTheShopInTheRequest()
+    {
+        using var shop = new FakeShop(Products);
+
+        await SearchAsync(shop);
+
+        await Assert.That(shop.Api.RequestedSource).IsEqualTo("Shop");
+    }
+
+    [Test]
+    [Arguments("https://shop.test/en")]
+    [Arguments("https://shop.test/en/")]
+    public async Task SearchAsync_AddressWithPath_KeepsThePath(string address)
+    {
+        using var shop = new FakeShop(Products);
+
+        await SearchAsync(shop, address: address);
+
+        await Assert.That(shop.RequestedUrl).StartsWith("https://shop.test/en/search/suggest.json?");
+    }
+
     private static Task<IReadOnlyList<Offer>> SearchAsync(
-        FakeShop shop, string search = "rtx 5070", string currency = "INR") =>
-        new ShopifyConnector(new Shop("Shop", new Uri(Address)), currency, shop.Clients, shop.Reader)
+        FakeShop shop, string search = "rtx 5070", string currency = "INR", string address = Address) =>
+        new ShopifyConnector(
+                new Shop("Shop", new Uri(address)),
+                currency,
+                shop.Api.CreateClient<IShopifyApi>(SourceJson.CamelCase),
+                shop.Reader)
             .SearchAsync(search, CancellationToken.None);
 }

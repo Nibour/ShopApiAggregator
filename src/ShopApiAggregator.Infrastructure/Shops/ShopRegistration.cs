@@ -1,13 +1,14 @@
-using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Refit;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
 using ShopApiAggregator.Infrastructure.Currencies.Frankfurter;
 using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops.Shopify;
 using ShopApiAggregator.Infrastructure.Shops.WooCommerce;
+using UrlAttribute = System.ComponentModel.DataAnnotations.UrlAttribute;
 
 namespace ShopApiAggregator.Infrastructure.Shops;
 
@@ -17,15 +18,16 @@ internal static class ShopRegistration
     /// <summary>The number of letters in a currency code.</summary>
     private const int CurrencyCodeLength = 3;
 
-    /// <summary>Adds a connector and an HTTP client for every shop in the settings.</summary>
+    /// <summary>The base address of the shops' Refit clients. It can't exist.</summary>
+    /// <remarks>Refit asks for one, although every search brings the address of its shop.</remarks>
+    private static readonly Uri NoAddress = new("https://shop.invalid/");
+
+    /// <summary>Adds a Refit client for each shop system and a connector for every shop in the settings.</summary>
     /// <param name="services">The services to add to.</param>
     /// <param name="configuration">The settings.</param>
     /// <returns>The same services.</returns>
     /// <exception cref="InvalidOperationException">There are no shops, or the settings of one are wrong.</exception>
-    /// <remarks>
-    /// The shops don't use the options pattern: each needs its own HTTP client, and those must be registered before
-    /// options can be read.
-    /// </remarks>
+    /// <remarks>The connectors are transient, because a singleton would hold on to its HTTP client forever.</remarks>
     public static IServiceCollection AddShops(this IServiceCollection services, IConfiguration configuration)
     {
         var shops = configuration.GetSection(ShopSettings.SectionName).GetChildren().ToList();
@@ -37,6 +39,16 @@ internal static class ShopRegistration
 
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { FrankfurterSource.ApiName };
         services.AddSingleton<ProductReader>();
+        services.AddRefitGeneratedClient<IShopifyApi>(
+                new RefitSettings(new SystemTextJsonContentSerializer(SourceJson.CamelCase)),
+                nameof(ShopKind.Shopify))
+            .ConfigureHttpClient(http => http.BaseAddress = NoAddress)
+            .AddSourceHandlers(configuration);
+        services.AddRefitGeneratedClient<IWooCommerceApi>(
+                new RefitSettings(new SystemTextJsonContentSerializer(SourceJson.SnakeCase)),
+                nameof(ShopKind.WooCommerce))
+            .ConfigureHttpClient(http => http.BaseAddress = NoAddress)
+            .AddSourceHandlers(configuration);
 
         foreach (var shop in shops)
         {
@@ -78,8 +90,7 @@ internal static class ShopRegistration
             : throw Invalid(place, nameof(ShopSettings.Address), "must be a complete web address");
         var create = CreateConnector(kind, new Shop(name, address), settings.Currency, place);
 
-        services.AddSourceHttpClient(name, address);
-        services.AddSingleton(create);
+        services.AddTransient(create);
     }
 
     /// <summary>Prepares the connector for a shop.</summary>
@@ -101,12 +112,12 @@ internal static class ShopRegistration
                 return provider => new ShopifyConnector(
                     shop,
                     code,
-                    provider.GetRequiredService<IHttpClientFactory>(),
+                    provider.GetRequiredService<IShopifyApi>(),
                     provider.GetRequiredService<ProductReader>());
             case ShopKind.WooCommerce:
                 return provider => new WooCommerceConnector(
                     shop,
-                    provider.GetRequiredService<IHttpClientFactory>(),
+                    provider.GetRequiredService<IWooCommerceApi>(),
                     provider.GetRequiredService<ProductReader>());
             default:
                 throw new UnreachableException();

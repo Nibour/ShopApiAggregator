@@ -1,4 +1,5 @@
 using Refit;
+using ShopApiAggregator.Infrastructure.Http;
 
 namespace ShopApiAggregator.Infrastructure.Shops.Shopify;
 
@@ -6,9 +7,15 @@ namespace ShopApiAggregator.Infrastructure.Shops.Shopify;
 internal interface IShopifyApi
 {
     /// <summary>Searches for products.</summary>
+    /// <param name="address">The complete address of the shop's search.</param>
+    /// <param name="shop">The name of the shop, for the statistics.</param>
     /// <param name="search">The text to search for.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>At most ten products.</returns>
-    [Get("/search/suggest.json?resources[type]=product&resources[limit]=10")]
-    Task<ShopifySearchResponse> SearchProductsAsync([AliasAs("q")] string search, CancellationToken cancellationToken);
+    /// <returns>The products the shop found.</returns>
+    [Get("")]
+    Task<ShopifySearchResponse> SearchProductsAsync(
+        [Url] string address,
+        [Property(StatisticsHandler.Source)] string shop,
+        [AliasAs("q")] string search,
+        CancellationToken cancellationToken);
 }

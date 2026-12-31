@@ -2,23 +2,14 @@ using ShopApiAggregator.Application.Settings;
 
 namespace ShopApiAggregator.Infrastructure.Http;
 
-/// <summary>How the external APIs are called.</summary>
+/// <summary>How often the external APIs are called.</summary>
+/// <remarks>
+/// The timeouts and the retry are in the section <c>Http:Resilience</c>, which Microsoft's library reads.
+/// </remarks>
 public sealed record HttpSettings : ISettings
 {
     /// <inheritdoc/>
     public static string SectionName => "Http";
-
-    /// <summary>Gets the longest time one attempt may take, including reading the answer.</summary>
-    [Positive]
-    public TimeSpan AttemptTimeout { get; init; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>Gets the longest time a request may take, including its retry.</summary>
-    [Positive]
-    public TimeSpan TotalTimeout { get; init; } = TimeSpan.FromSeconds(12);
-
-    /// <summary>Gets the approximate time to wait before the retry.</summary>
-    [Positive]
-    public TimeSpan RetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Gets the number of requests we allow ourselves to send to one source in a minute.</summary>
     [Positive]

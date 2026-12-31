@@ -1,103 +1,65 @@
 using System.Net;
+using System.Threading.RateLimiting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
-using Microsoft.Extensions.Options;
 using Polly;
-using Polly.Timeout;
 using ShopApiAggregator.Application.Settings;
-using ShopApiAggregator.Application.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Http;
 
-/// <summary>Registers the HTTP clients that call the sources.</summary>
+/// <summary>Registers what the HTTP clients of all sources share.</summary>
 internal static class SourceHttpClientRegistration
 {
-    /// <summary>How we introduce ourselves to the sources.</summary>
-    private const string UserAgent = "ShopApiAggregator";
-
-    /// <summary>Adds what all sources share: the settings and the request limiter.</summary>
+    /// <summary>Adds the settings and the handlers that <see cref="AddSourceHandlers"/> uses.</summary>
     /// <param name="services">The services to add to.</param>
     /// <returns>The same services.</returns>
     public static IServiceCollection AddSourceHttp(this IServiceCollection services)
     {
         services.AddSettings<HttpSettings>();
-        services.TryAddSingleton(TimeProvider.System);
-        services.TryAddSingleton<RequestLimiter>();
+        services.AddTransient<CallerTokenHandler>();
+        services.AddTransient<StatisticsHandler>();
+        services.AddTransient<BufferingHandler>();
 
         return services;
     }
 
-    /// <summary>Adds the HTTP client for one source.</summary>
-    /// <param name="services">The services to add to.</param>
-    /// <param name="source">The name of the source, which is also the name of the client.</param>
-    /// <param name="address">The address of the source.</param>
-    /// <returns>A builder to configure the client further.</returns>
-    public static IHttpClientBuilder AddSourceHttpClient(
-        this IServiceCollection services, string source, Uri address) =>
-        services.AddSourceHttpClient(source, _ => address);
-
-    /// <summary>Adds the HTTP client for one source, whose address is known only once the application runs.</summary>
-    /// <param name="services">The services to add to.</param>
-    /// <param name="source">The name of the source, which is also the name of the client.</param>
-    /// <param name="getAddress">Gets the address of the source, for example from options.</param>
-    /// <returns>A builder to configure the client further.</returns>
+    /// <summary>Gives the HTTP client of a source its user agent, timeouts, retry, limit and statistics.</summary>
+    /// <param name="client">The client.</param>
+    /// <param name="configuration">The settings, from which the timeouts and the retry are read.</param>
+    /// <returns>The same client.</returns>
     /// <remarks>
     /// The handlers run in the order they are added. The limit and the statistics come after the retry, so that they
-    /// count each attempt. The timeouts are part of the retry step, so the client's own timeout is switched off.
+    /// count each attempt. The pipelines are selected by authority, so that each shop has a limit of its own, although
+    /// shops of the same system share a client. <c>429 Too Many Requests</c> is not retried, because asking again would
+    /// only make it worse. None of this belongs in the client defaults, which would also limit the export of telemetry.
     /// </remarks>
-    public static IHttpClientBuilder AddSourceHttpClient(
-        this IServiceCollection services, string source, Func<IServiceProvider, Uri> getAddress)
+    public static IHttpClientBuilder AddSourceHandlers(this IHttpClientBuilder client, IConfiguration configuration)
     {
-        var client = services.AddHttpClient(source, (provider, http) =>
-        {
-            http.BaseAddress = getAddress(provider);
-            http.Timeout = Timeout.InfiniteTimeSpan;
-            http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
-        });
+        client.ConfigureHttpClient(http => http.DefaultRequestHeaders.UserAgent.ParseAdd("ShopApiAggregator"));
 
-        client.AddHttpMessageHandler(() => new CallerTokenHandler());
-        client.AddResilienceHandler("source", ConfigureResilience);
-        client.AddHttpMessageHandler(provider =>
-            new RequestLimitHandler(source, provider.GetRequiredService<RequestLimiter>()));
-        client.AddHttpMessageHandler(provider => new StatisticsHandler(
-            source, provider.GetRequiredService<StatisticsRecorder>(), provider.GetRequiredService<TimeProvider>()));
+        client.AddHttpMessageHandler<CallerTokenHandler>();
+        client.AddStandardResilienceHandler(configuration.GetSection("Http:Resilience"))
+            .Configure(options => options.Retry.ShouldHandle = attempt => ValueTask.FromResult(
+                attempt.Outcome.Result?.StatusCode != HttpStatusCode.TooManyRequests
+                && HttpClientResiliencePredicates.IsTransient(attempt.Outcome)))
+            .SelectPipelineByAuthority();
+        client.AddResilienceHandler("limit", (pipeline, context) =>
+            {
+                var limiter = new SlidingWindowRateLimiter(new SlidingWindowRateLimiterOptions
+                {
+                    PermitLimit = context.GetOptions<HttpSettings>().RequestsPerMinute,
+                    Window = TimeSpan.FromMinutes(1),
+                    SegmentsPerWindow = 60
+                });
+
+                context.OnPipelineDisposed(limiter.Dispose);
+                pipeline.AddRateLimiter(limiter);
+            })
+            .SelectPipelineByAuthority();
+        client.AddHttpMessageHandler<StatisticsHandler>();
+        client.AddHttpMessageHandler<BufferingHandler>();
 
         return client;
     }
-
-    /// <summary>Sets up the timeouts and the retry.</summary>
-    /// <param name="pipeline">The pipeline to set up.</param>
-    /// <param name="context">Gives access to the services.</param>
-    /// <remarks>
-    /// A <c>Retry-After</c> header is ignored here, because waiting for it could use up the whole time. Pausing the
-    /// source takes care of it.
-    /// </remarks>
-    private static void ConfigureResilience(
-        ResiliencePipelineBuilder<HttpResponseMessage> pipeline, ResilienceHandlerContext context)
-    {
-        var settings = context.ServiceProvider.GetRequiredService<IOptions<HttpSettings>>().Value;
-
-        pipeline.TimeProvider = context.ServiceProvider.GetRequiredService<TimeProvider>();
-        pipeline
-            .AddTimeout(settings.TotalTimeout)
-            .AddRetry(new HttpRetryStrategyOptions
-            {
-                MaxRetryAttempts = 1,
-                Delay = settings.RetryDelay,
-                BackoffType = DelayBackoffType.Constant,
-                UseJitter = true,
-                ShouldRetryAfterHeader = false,
-                ShouldHandle = attempt => ValueTask.FromResult(IsTransient(attempt.Outcome))
-            })
-            .AddTimeout(settings.AttemptTimeout);
-    }
-
-    /// <summary>Checks whether a second attempt may succeed.</summary>
-    /// <param name="outcome">How the first attempt ended.</param>
-    /// <returns><see langword="true"/> for connection errors, timeouts and server errors.</returns>
-    /// <remarks><c>429 Too Many Requests</c> is not among them: asking again would only make it worse.</remarks>
-    private static bool IsTransient(Outcome<HttpResponseMessage> outcome) =>
-        outcome.Exception is HttpRequestException or TimeoutRejectedException
-        || outcome.Result?.StatusCode >= HttpStatusCode.InternalServerError;
 }

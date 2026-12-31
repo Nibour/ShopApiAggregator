@@ -9,7 +9,7 @@ Everything that talks to the external APIs: the shops, the exchange rates, and t
 | `Shops` | One connector for each shop system (`Shopify`, `WooCommerce`), and the registration of the shops from the settings |
 | `Currencies` | Frankfurter, the source of the exchange rates |
 | `Sources` | The gateway to all sources: `SourceGateway` and the four decorators around it |
-| `Http` | The HTTP client that every source uses |
+| `Http` | What the HTTP clients of all sources share: timeouts, retry, limit, statistics and how JSON is read |
 | `Statistics` | The store that keeps the statistics in memory, and the background service that starts the check for slow APIs |
 
 A request to an external API passes these steps, in this order:
@@ -19,7 +19,7 @@ A request to an external API passes these steps, in this order:
 3. **Request limit:** at most 30 requests per minute to each API.
 4. **Statistics:** measures every attempt that is really sent, and passes the result to Application.
 
-The numbers are the defaults and can be changed in the [settings](../../README.md#settings). A new source gets all four steps without extra code. [Adding a shop](../../README.md#adding-a-shop) explains how.
+The numbers are the defaults and can be changed in the [settings](../../README.md#settings). A new source gets the first step without extra code, and the others with `AddSourceHandlers`. [Adding a shop](../../README.md#adding-a-shop) explains how.
 
 `AddInfrastructure()` registers everything.
 

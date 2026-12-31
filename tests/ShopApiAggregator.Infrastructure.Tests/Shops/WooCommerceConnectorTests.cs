@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Refit;
 using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Http;
 using ShopApiAggregator.Infrastructure.Shops.WooCommerce;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Shops;
@@ -20,7 +21,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_Products_ReturnsOffers()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         var offers = await SearchAsync(shop);
 
@@ -47,7 +48,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_BrokenOrUnpricedProducts_SkipsAndLogsThem()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         var offers = await SearchAsync(shop);
 
@@ -60,7 +61,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_LowerCaseCurrencyAndEncodedCategory_ReturnsThemReadable()
     {
-        using var shop = new FakeShop(Address, """
+        using var shop = new FakeShop("""
             [{"name":"Fan","permalink":"https://kryptronix.in/product/fan/","is_in_stock":true,"prices":{"price":"100","currency_code":"inr","currency_minor_unit":2},"categories":[{"name":"Fans &amp; Cooling"}]}]
             """);
 
@@ -73,7 +74,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_ImpossibleMinorUnit_SkipsTheProduct()
     {
-        using var shop = new FakeShop(Address, """
+        using var shop = new FakeShop("""
             [{"name":"Fan","permalink":"https://kryptronix.in/product/fan/","is_in_stock":true,"prices":{"price":"100","currency_code":"INR","currency_minor_unit":99},"categories":[]}]
             """);
 
@@ -84,7 +85,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_NoProducts_ReturnsEmptyList()
     {
-        using var shop = new FakeShop(Address, "[]");
+        using var shop = new FakeShop("[]");
 
         await Assert.That(await SearchAsync(shop)).IsEmpty();
     }
@@ -92,7 +93,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_UnexpectedJson_Throws()
     {
-        using var shop = new FakeShop(Address, """{"code":"error"}""");
+        using var shop = new FakeShop("""{"code":"error"}""");
 
         await Assert.That(() => SearchAsync(shop)).Throws<ApiException>();
     }
@@ -100,7 +101,7 @@ public class WooCommerceConnectorTests
     [Test]
     public async Task SearchAsync_SpecialCharacters_AreEncoded()
     {
-        using var shop = new FakeShop(Address, Products);
+        using var shop = new FakeShop(Products);
 
         await SearchAsync(shop, "rtx 5070 & ü+");
 
@@ -109,7 +110,33 @@ public class WooCommerceConnectorTests
         await Assert.That(shop.RequestedUrl).Contains("per_page=10");
     }
 
-    private static Task<IReadOnlyList<Offer>> SearchAsync(FakeShop shop, string search = "rtx 5070") =>
-        new WooCommerceConnector(new Shop("Shop", new Uri(Address)), shop.Clients, shop.Reader)
+    [Test]
+    public async Task SearchAsync_Products_NamesTheShopInTheRequest()
+    {
+        using var shop = new FakeShop(Products);
+
+        await SearchAsync(shop);
+
+        await Assert.That(shop.Api.RequestedSource).IsEqualTo("Shop");
+    }
+
+    [Test]
+    [Arguments("https://shop.test/en")]
+    [Arguments("https://shop.test/en/")]
+    public async Task SearchAsync_AddressWithPath_KeepsThePath(string address)
+    {
+        using var shop = new FakeShop(Products);
+
+        await SearchAsync(shop, address: address);
+
+        await Assert.That(shop.RequestedUrl).StartsWith("https://shop.test/en/wp-json/wc/store/v1/products?");
+    }
+
+    private static Task<IReadOnlyList<Offer>> SearchAsync(
+        FakeShop shop, string search = "rtx 5070", string address = Address) =>
+        new WooCommerceConnector(
+                new Shop("Shop", new Uri(address)),
+                shop.Api.CreateClient<IWooCommerceApi>(SourceJson.SnakeCase),
+                shop.Reader)
             .SearchAsync(search, CancellationToken.None);
 }

@@ -37,7 +37,7 @@ public class MetricsTests
             meters.Create(meter).CreateCounter<long>("metrics_tests.count").Add(1);
         }
 
-        meterProvider.ForceFlush(timeoutMilliseconds: 5000);
+        meterProvider.ForceFlush();
 
         await Assert.That(exporter.MeterNames).IsEquivalentTo(chosen);
         await Assert.That(exporter.Resource["service.name"]).IsEqualTo("ShopApiAggregator.Api");
@@ -71,6 +71,23 @@ public class MetricsTests
         };
 
         await Assert.That(factory.Services.GetService<MeterProvider>()).IsNotNull();
+    }
+
+    /// <summary>Metrics that are sent over HTTP instead of gRPC use the HTTP clients of the application.</summary>
+    [Test]
+    public async Task Export_OverHttp_HasNoRequestLimit()
+    {
+        await using var factory = new ApiFactory
+        {
+            Settings = new Dictionary<string, string> { ["Http:RequestsPerMinute"] = "1" }
+        };
+        factory.ExternalApis.SendHtml("collector.test");
+        using var client = factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient("OtlpMetricExporter");
+
+        using var first = await client.GetAsync(new Uri("https://collector.test/"));
+        using var second = await client.GetAsync(new Uri("https://collector.test/"));
+
+        await Assert.That(second.IsSuccessStatusCode).IsTrue();
     }
 
     private static IServiceCollection CreateServices(string endpoint)

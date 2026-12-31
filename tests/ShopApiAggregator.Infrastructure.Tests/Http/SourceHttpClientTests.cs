@@ -1,6 +1,6 @@
 using System.Net;
+using Polly.RateLimiting;
 using Polly.Timeout;
-using ShopApiAggregator.Infrastructure.Http;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Http;
 
@@ -23,9 +23,11 @@ public class SourceHttpClientTests
     }
 
     [Test]
-    public async Task Send_ServerErrorThenOk_RetriesOnce()
+    [Arguments(HttpStatusCode.BadGateway)]
+    [Arguments(HttpStatusCode.RequestTimeout)]
+    public async Task Send_TemporaryErrorThenOk_RetriesOnce(HttpStatusCode error)
     {
-        using var handler = AnswerWith(HttpStatusCode.BadGateway, HttpStatusCode.OK);
+        using var handler = AnswerWith(error, HttpStatusCode.OK);
         await using var client = new TestSourceClient(handler, clock);
 
         var sending = client.SendAsync();
@@ -120,7 +122,8 @@ public class SourceHttpClientTests
     public async Task Send_TotalTimePasses_StopsDuringTheRetry()
     {
         using var handler = AnswerWithStalledBody();
-        await using var client = new TestSourceClient(handler, clock, ("Http:TotalTimeout", "00:00:07"));
+        await using var client = new TestSourceClient(
+            handler, clock, ("Http:Resilience:TotalRequestTimeout:Timeout", "00:00:07"));
 
         var sending = client.SendAsync();
         await handler.WaitForRequestAsync();
@@ -140,7 +143,7 @@ public class SourceHttpClientTests
         await using var client = new TestSourceClient(handler, clock);
         using var caller = new CancellationTokenSource();
 
-        var sending = client.SendAsync(caller.Token);
+        var sending = client.SendAsync(cancellationToken: caller.Token);
         await handler.WaitForRequestAsync();
         await caller.CancelAsync();
 
@@ -156,11 +159,23 @@ public class SourceHttpClientTests
         await using var client = new TestSourceClient(handler, clock, ("Http:RequestsPerMinute", "1"));
         using var first = await client.SendAsync();
 
-        await Assert.That(() => client.SendAsync())
-            .Throws<RequestLimitReachedException>().WithMessageContaining("Shop");
+        await Assert.That(() => client.SendAsync()).Throws<RateLimiterRejectedException>();
 
         await Assert.That(handler.Requests.Count).IsEqualTo(1);
         await AssertRecordedAsync(client, total: 1, failed: 0);
+    }
+
+    [Test]
+    public async Task Send_LimitReachedForOneShop_OtherShopStillWorks()
+    {
+        using var handler = AnswerWith(HttpStatusCode.OK, HttpStatusCode.OK);
+        await using var client = new TestSourceClient(handler, clock, ("Http:RequestsPerMinute", "1"));
+        using var first = await client.SendAsync("https://shop.test/search");
+
+        await Assert.That(() => client.SendAsync("https://shop.test/search")).Throws<RateLimiterRejectedException>();
+        using var other = await client.SendAsync("https://other.test/search");
+
+        await Assert.That(other.StatusCode).IsEqualTo(HttpStatusCode.OK);
     }
 
     [Test]
@@ -172,7 +187,7 @@ public class SourceHttpClientTests
         var sending = client.SendAsync();
         await clock.SkipRetryDelayAsync();
 
-        await Assert.That(() => sending).Throws<RequestLimitReachedException>();
+        await Assert.That(() => sending).Throws<RateLimiterRejectedException>();
         await Assert.That(handler.Requests.Count).IsEqualTo(1);
         await AssertRecordedAsync(client, total: 1, failed: 1);
     }

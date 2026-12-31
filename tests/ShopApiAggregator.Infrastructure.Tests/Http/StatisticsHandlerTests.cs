@@ -20,8 +20,9 @@ public class StatisticsHandlerTests
             TimeProvider.System);
         using var shop = new FakeHttpHandler(_ => throw new OperationCanceledException());
         using var client = new HttpMessageInvoker(
-            new StatisticsHandler("Shop", recorder, TimeProvider.System) { InnerHandler = shop });
+            new StatisticsHandler(recorder, TimeProvider.System) { InnerHandler = shop });
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://shop.test/");
+        request.Options.Set(new HttpRequestOptionsKey<string>(StatisticsHandler.Source), "Shop");
         using var timeout = new CancellationTokenSource();
         await timeout.CancelAsync();
 

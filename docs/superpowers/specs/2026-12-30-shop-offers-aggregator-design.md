@@ -326,7 +326,7 @@ Uses Microsoft's `HybridCache`, in memory only.
 Uses `Microsoft.Extensions.Http.Resilience`. Defaults, all configurable:
 
 - 5 seconds per attempt and 12 seconds in total per source. Both cover the whole answer, including the body. This needs care: `HttpClient.Timeout` stops once the headers arrive with Refit, whose own limit for the body is 100 seconds.
-- At most one retry, after a short random delay, for timeouts, connection errors and `5xx` answers.
+- At most one retry, after a short random delay, for timeouts, connection errors and the answers `408` and `5xx`.
 - **`429 Too Many Requests` is never retried.**
 
 ### Pausing a failing source
@@ -392,7 +392,7 @@ TUnit, with NSubstitute for fakes, following the testing rules in `CLAUDE.md`. N
 - The currency list leaves out cryptocurrencies and metals.
 - Every filter, every sort, and offers with no converted price.
 - Cache: reuse, expiry, failures not being cached, and equal searches sharing an entry.
-- Retry on `5xx`, no retry on `429`, and the pause with and without `Retry-After`.
+- Retry on `408` and `5xx`, no retry on `429`, and the pause with and without `Retry-After`.
 - The request limit: no request beyond it, and no pause or statistics entry because of it.
 - Statistics: bucket limits, failures, and many simultaneous writes with correct totals.
 - Anomaly rule: above, exactly at and below the limit, too few requests, and logging once.

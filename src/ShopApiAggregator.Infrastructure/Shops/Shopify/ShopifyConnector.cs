@@ -1,30 +1,33 @@
 using System.Globalization;
-using Refit;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Offers;
+using ShopApiAggregator.Infrastructure.Http;
 
 namespace ShopApiAggregator.Infrastructure.Shops.Shopify;
 
 /// <summary>Searches a Shopify shop.</summary>
 /// <param name="shop">The shop.</param>
 /// <param name="currency">The code of the currency of the shop's prices, which its answers don't contain.</param>
-/// <param name="clients">Creates the HTTP client, which has the name of the shop.</param>
+/// <param name="api">Sends the search to the shop.</param>
 /// <param name="reader">Reads the products.</param>
 internal sealed class ShopifyConnector(
-    Shop shop, string currency, IHttpClientFactory clients, ProductReader reader) : IShopConnector
+    Shop shop, string currency, IShopifyApi api, ProductReader reader) : IShopConnector
 {
     /// <inheritdoc/>
     public Shop Shop => shop;
 
     /// <inheritdoc/>
+    /// <remarks>The address of the shop may end with a slash or not.</remarks>
     public async Task<IReadOnlyList<Offer>> SearchAsync(string search, CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient(shop.Name);
-        var api = RestService.ForGenerated<IShopifyApi>(client, ShopifyJson.Default);
-        var response = await api.SearchProductsAsync(search, cancellationToken);
+        var response = await api.SearchProductsAsync(
+            $"{shop.Website.AbsoluteUri.TrimEnd('/')}/search/suggest.json?resources[type]=product&resources[limit]=10",
+            shop.Name,
+            search,
+            cancellationToken);
 
-        return reader.ReadAll(
-            shop.Name, response.Resources.Results.Products, ShopifyJson.Default.ShopifyProduct, ToOffer);
+        return reader.ReadAll<ShopifyProduct>(
+            shop.Name, response.Resources.Results.Products, SourceJson.CamelCase, ToOffer);
     }
 
     /// <summary>Removes the query string from a link.</summary>

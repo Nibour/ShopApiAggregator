@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Polly.RateLimiting;
 using Refit;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Currencies;
@@ -187,7 +188,7 @@ public class SourceGatewayTests : IAsyncDisposable
     [Test]
     public async Task GetAsync_LimitReached_ReturnsNullWithoutPause()
     {
-        var answer = await CallApiAsync(_ => throw new RequestLimitReachedException("Shop"));
+        var answer = await CallApiAsync(_ => throw new RateLimiterRejectedException());
 
         await Assert.That(answer).IsNull();
         await Assert.That(await GetAsync("key", "value")).IsEqualTo("value");
@@ -296,10 +297,10 @@ public class SourceGatewayTests : IAsyncDisposable
     private IReadOnlyList<FakeLogRecord> Logs => provider.GetFakeLogCollector().GetSnapshot();
 
     private ServiceProvider CreateProvider(params (string Setting, string Value)[] settings) =>
-        TestServices.Create(settings)
+        new ServiceCollection()
+            .AddSingleton(TestSettings.Read(settings))
             .AddSingleton<TimeProvider>(clock)
             .AddLogging(logging => logging.AddFakeLogging())
-            .AddSourceHttp()
             .AddSourceGateway()
             .BuildServiceProvider();
 
@@ -325,7 +326,8 @@ public class SourceGatewayTests : IAsyncDisposable
     private async Task<TestAnswer?> CallApiAsync(Func<HttpRequestMessage, HttpResponseMessage> answer)
     {
         using var http = new HttpClient(new FakeHttpHandler(answer)) { BaseAddress = new Uri("https://shop.test/") };
-        var api = RestService.ForGenerated<ITestApi>(http, TestApiJson.Default);
+        var api = RestService.ForGenerated<ITestApi>(
+            http, new RefitSettings(new SystemTextJsonContentSerializer(SourceJson.CamelCase)));
 
         return await FetchAsync("Shop", "api", api.GetAsync, CancellationToken.None);
     }

@@ -7,7 +7,7 @@ using ShopApiAggregator.Infrastructure.Statistics;
 
 namespace ShopApiAggregator.Infrastructure.Tests.Http;
 
-/// <summary>Sends requests through everything <c>AddSourceHttpClient</c> sets up.</summary>
+/// <summary>Sends requests of the source "Shop" through everything <c>AddSourceHandlers</c> sets up.</summary>
 internal sealed class TestSourceClient : IAsyncDisposable
 {
     private readonly List<(Task Sending, CancellationTokenSource Cancel)> sent = [];
@@ -16,14 +16,17 @@ internal sealed class TestSourceClient : IAsyncDisposable
     public TestSourceClient(
         HttpMessageHandler handler, TimeProvider clock, params (string Setting, string Value)[] settings)
     {
-        var services = TestServices.Create(settings)
+        var configuration = TestSettings.Read(settings);
+        provider = new ServiceCollection()
+            .AddSingleton(configuration)
             .AddSingleton(clock)
             .AddApplication()
             .AddRequestStatistics()
-            .AddSourceHttp();
-        services.AddSourceHttpClient("Shop", new Uri("https://shop.test/"))
-            .ConfigurePrimaryHttpMessageHandler(() => handler);
-        provider = services.BuildServiceProvider();
+            .AddSourceHttp()
+            .AddHttpClient("Shop")
+            .AddSourceHandlers(configuration)
+            .ConfigurePrimaryHttpMessageHandler(() => handler)
+            .Services.BuildServiceProvider();
     }
 
     /// <summary>Reads what was recorded. It is empty if no request was.</summary>
@@ -32,12 +35,15 @@ internal sealed class TestSourceClient : IAsyncDisposable
         .SingleOrDefault(new ApiStatistics("Shop"));
 
     /// <summary>Sends a request the way Refit does: it returns as soon as the headers have arrived.</summary>
-    public async Task<HttpResponseMessage> SendAsync(CancellationToken cancellationToken = default)
+    public async Task<HttpResponseMessage> SendAsync(
+        string address = "https://shop.test/search", CancellationToken cancellationToken = default)
     {
+        var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Options.Set(new HttpRequestOptionsKey<string>(StatisticsHandler.Source), "Shop");
         var cancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var sending = provider.GetRequiredService<IHttpClientFactory>()
             .CreateClient("Shop")
-            .GetAsync(new Uri("search", UriKind.Relative), HttpCompletionOption.ResponseHeadersRead, cancel.Token);
+            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel.Token);
         sent.Add((sending, cancel));
 
         return await sending.WaitAsync(TestGuard.Limit, CancellationToken.None);

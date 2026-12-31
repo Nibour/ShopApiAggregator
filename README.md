@@ -224,7 +224,7 @@ At the end, the offers are combined, converted, filtered and sorted. This happen
 
 The fallback is to answer with what is available: results that are still in the cache, and the offers of the shops that work.
 
-- **Timeouts and retries:** an attempt may take 5 seconds, and a request with its retry 12 seconds. Timeouts, connection errors and `5xx` answers are retried once. `429 Too Many Requests` is never retried.
+- **Timeouts and retries:** an attempt may take 5 seconds, and a request with its retry 12 seconds. Timeouts, connection errors and the answers `408` and `5xx` are retried once. `429 Too Many Requests` is never retried.
 - **Pause:** an API that still fails gets no requests for a minute, or for as long as its `Retry-After` header asks, up to an hour. This gives it time to recover and keeps searches fast.
 - **No exchange rates:** offers are still returned, with `convertedPrice` set to `null`.
 
@@ -262,12 +262,12 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 | `Cache:ExchangeRates` | `06:00:00` | How long the exchange rates are kept |
 | `Cache:Currencies` | `06:00:00` | How long the list of currencies is kept |
 | `Cache:SizeLimitBytes` | `52428800` (50 MB) | The largest size of the cache |
-| `Http:AttemptTimeout` | `00:00:05` | The longest time for one attempt, at least 10 ms |
-| `Http:TotalTimeout` | `00:00:12` | The longest time for a request with its retry, at most 1 day |
-| `Http:RetryDelay` | `00:00:00.500` | The approximate wait before the retry |
 | `Http:RequestsPerMinute` | `30` | The most requests we send to one API in a minute |
 | `Http:DefaultPause` | `00:01:00` | The pause after a failure, if the API doesn't ask for another |
 | `Http:MaxPause` | `01:00:00` | The longest pause an API can ask for |
+| `Http:Resilience:AttemptTimeout:Timeout` | `00:00:05` | The longest time for one attempt |
+| `Http:Resilience:TotalRequestTimeout:Timeout` | `00:00:12` | The longest time for a request with its retry |
+| `Http:Resilience:Retry:Delay` | `00:00:00.500` | The approximate wait before the retry |
 | `Statistics:FastBelowMs` | `100` | Requests below this are `Fast` |
 | `Statistics:SlowAboveMs` | `200` | Requests above this are `Slow` |
 | `Anomalies:Interval` | `00:01:00` | The time between two checks for slow APIs |
@@ -279,6 +279,8 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 | `Auth:RefreshTokenLifetime` | `7.00:00:00` | How long a refresh token works: 7 days, starting again with each new one |
 | `Auth:Username`, `Auth:Password` | none; `demo` in Development | The only user |
 | `Auth:SigningKey` | none; a public one in Development | Signs the access tokens, at least 32 characters |
+
+**`Http:Resilience`** has the format of [Microsoft's library](https://learn.microsoft.com/dotnet/core/resilience/http-resilience), so its other settings work there too. An attempt timeout above 15 seconds also needs a longer `Http:Resilience:CircuitBreaker:SamplingDuration`, at least twice as long as the timeout.
 
 **Outside Development**, the application doesn't start without a username, a password and a signing key. The signing key for Development is in this repository, where everyone can read it and create valid tokens with it. Set your own wherever others can reach the application.
 
@@ -302,8 +304,10 @@ The settings are in [appsettings.json](src/ShopApiAggregator.Api/appsettings.jso
 **A shop with another system** needs a connector in `src/ShopApiAggregator.Infrastructure/Shops`:
 
 1. Add the system to `ShopKind`.
-2. Write a class that implements `IShopConnector`. It calls the shop and turns its answer into a list of `Offer`. `WooCommerceConnector` is a good example.
-3. Create the connector for the new kind in `ShopRegistration.CreateConnector`.
+2. Describe the shop's search in a Refit interface, like `IWooCommerceApi`. The parameter with `[Property(StatisticsHandler.Source)]` tells the statistics which shop is called.
+3. Register the interface in `ShopRegistration.AddShops`, like the other two. `AddSourceHandlers` adds the timeouts, retry, limit and statistics.
+4. Write a class that implements `IShopConnector`. It calls the interface and turns the answer into a list of `Offer`. `WooCommerceConnector` is a good example.
+5. Create the connector for the new kind in `ShopRegistration.CreateConnector`.
 
 ## Tests
 

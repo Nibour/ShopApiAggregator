@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.Extensions.Logging;
 using ShopApiAggregator.Application.Logging;
 using ShopApiAggregator.Domain.Offers;
@@ -14,7 +13,7 @@ internal sealed class ProductReader(ILogger<ProductReader> logger)
     /// <typeparam name="TProduct">The type of the shop system's products.</typeparam>
     /// <param name="shop">The name of the shop.</param>
     /// <param name="products">The products as the shop sent them.</param>
-    /// <param name="type">Describes how to read a product.</param>
+    /// <param name="json">How the products are read.</param>
     /// <param name="convert">Turns a product into an offer.</param>
     /// <returns>The offers, in the shop's order.</returns>
     /// <exception cref="JsonException">There are products, but not one of them can be read.</exception>
@@ -25,7 +24,7 @@ internal sealed class ProductReader(ILogger<ProductReader> logger)
     public IReadOnlyList<Offer> ReadAll<TProduct>(
         string shop,
         IReadOnlyList<JsonElement> products,
-        JsonTypeInfo<TProduct> type,
+        JsonSerializerOptions json,
         Func<TProduct, Offer> convert)
     {
         var offers = new List<Offer>(products.Count);
@@ -35,7 +34,7 @@ internal sealed class ProductReader(ILogger<ProductReader> logger)
         {
             try
             {
-                offers.Add(Read(products[index], type, convert));
+                offers.Add(Read(products[index], json, convert));
             }
             catch (Exception exception) when (exception is JsonException or FormatException or OverflowException)
             {
@@ -54,17 +53,17 @@ internal sealed class ProductReader(ILogger<ProductReader> logger)
 
     /// <summary>Reads one product.</summary>
     /// <typeparam name="TProduct">The type of the shop system's products.</typeparam>
-    /// <param name="json">The product as the shop sent it.</param>
-    /// <param name="type">Describes how to read a product.</param>
+    /// <param name="element">The product as the shop sent it.</param>
+    /// <param name="json">How the product is read.</param>
     /// <param name="convert">Turns a product into an offer.</param>
     /// <returns>The offer.</returns>
     /// <exception cref="FormatException">The product has no real price.</exception>
     /// <remarks>
     /// Shops use a price of zero for "call for price". Listed as an offer, it would wrongly be the cheapest one.
     /// </remarks>
-    private static Offer Read<TProduct>(JsonElement json, JsonTypeInfo<TProduct> type, Func<TProduct, Offer> convert)
+    private static Offer Read<TProduct>(JsonElement element, JsonSerializerOptions json, Func<TProduct, Offer> convert)
     {
-        var product = json.Deserialize(type) ?? throw new JsonException("The product is null.");
+        var product = element.Deserialize<TProduct>(json) ?? throw new JsonException("The product is null.");
         var offer = convert(product);
 
         return offer.Price > 0 ? offer : throw new FormatException($"'{offer.Name}' has no price.");

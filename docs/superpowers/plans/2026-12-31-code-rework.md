@@ -6,7 +6,7 @@
 
 **Architecture:** The four projects and their references stay. Rules move to Domain and use cases to Application. Storage, tokens and HTTP stay in Infrastructure, behind interfaces. Api keeps the endpoints, the request checks and the mapping. Where .NET, Polly or a small library already does the work, our own version goes.
 
-**Tech Stack:** .NET 10, Minimal APIs, HybridCache, Refit, Microsoft.Extensions.Http.Resilience, TUnit, NSubstitute. New: Scrutor 7.0.0 (decorators) and Riok.Mapperly 4.3.1 (mapping).
+**Tech Stack:** .NET 10, Minimal APIs, HybridCache, Refit, Microsoft.Extensions.Http.Resilience, TUnit, NSubstitute. New: Refit.HttpClientFactory 18.2.1 (injected Refit clients), Scrutor 7.0.0 (decorators) and Riok.Mapperly 4.3.1 (mapping).
 
 **Spec:** `docs/superpowers/specs/2026-12-30-shop-offers-aggregator-design.md`, and the review points below.
 
@@ -21,7 +21,7 @@
 | 5 | No pointless validation | Only annotations check settings. `IsSameCode`, `LooksLikeCode` and the hand-written parameter parsing go | 2, 5, 6, 7 |
 | 6 | No useless wrappers | Among others: `CachedValue`, `SourceOutcome`, `RunningAverage`, `SourceName`, `SearchText` | 1, 3, 4, 6, 9 |
 | 7 | No pointless splitting | See the rule for private methods under Global Constraints | all |
-| 8 | Inject instead of calling the provider | No `GetRequiredService` is left in `src/` | 1, 3, 4, 5 |
+| 8 | Inject instead of calling the provider | Refit's clients are injected too. One `GetRequiredService` is left in `src/`: .NET offers nothing better for the address of Frankfurter | 1, 3, 4, 5 |
 | 9 | Mappers | One Mapperly class per feature instead of `From` methods | 8 |
 | 10 | No `Invalid` helper | .NET reports wrong shops itself | 5 |
 | 11 | No `SigningKeyProvider` | The key is a normal setting | 2 |
@@ -34,7 +34,7 @@
 Approving this plan approves these:
 
 1. **`CLAUDE.md` changes.** Two of its rules ask to extract a private method whenever a statement needs an explanation, which is where most of point 7 comes from. Task 1 replaces them.
-2. **Two new packages.** Scrutor (MIT), because .NET has no way to register a decorator. Mapperly (Apache-2.0), which generates the mapping at build time and adds nothing at run time.
+2. **Three new packages.** Scrutor (MIT), because .NET has no way to register a decorator. Mapperly (Apache-2.0), which generates the mapping at build time and adds nothing at run time. `Refit.HttpClientFactory` (MIT) registers Refit's clients, so they can be injected. It contains Refit and replaces that reference.
 3. **Other `400` answers,** see below.
 4. **In the settings, the shops move from `Shops` to `ShopCatalog:Shops`.** `AddSettings<T>()` needs a class with a section of its own, and .NET checks the annotations inside a list only if the list belongs to such a class.
 5. **A signing key for Development is committed,** in `appsettings.Development.json` and as the default in `compose.yaml`. The spec said that no key is ever committed, which only worked with the random key of `SigningKeyProvider`. Outside Development, the application still needs its own key to start.
@@ -46,6 +46,8 @@ Approving this plan approves these:
 - **Empty parameters** such as `minPrice=` or `shop=` are an error. They used to count as missing.
 - **`search`** counts spaces towards its 2 to 100 characters. They used to be removed first.
 - **Settings:** the list `Shops` becomes `ShopCatalog:Shops`, with the same entries. `Http:AttemptTimeout`, `Http:TotalTimeout` and `Http:RetryDelay` move to `Http:Resilience`, in the format of Microsoft's library.
+- **Retry:** `408 Request Timeout` is retried too, because the library counts it as temporary.
+- **Log:** when our own request limit is reached, Polly logs an error with the address of the API. So far, nothing was logged.
 - **Startup:** wrong settings still stop the application, now with .NET's own messages. Three mistakes are no longer noticed there, because no built-in annotation covers them: two shops with the same name (both then show the same offers), a Shopify shop without a currency (logged at its first search), and `FastBelowMs` above `SlowAboveMs`.
 - **Metrics** are always sent, to `http://localhost:4317` if no address is set. This follows from the owner's change to `MetricsRegistration.cs`. Nothing fails if no collector is there.
 
@@ -70,6 +72,11 @@ Approving this plan approves these:
 - `HybridCache` needs no wrapper around our data. A cached search costs about 44 µs for reading the copy.
 - Refit throws `ApiException` for error answers and unreadable JSON, and wraps everything else. `GetBaseException()` finds the original.
 - Refit works without a `JsonSerializerContext` if the options have `TypeInfoResolver = new DefaultJsonTypeInfoResolver()`.
+- `AddRefitGeneratedClient<T>()` registers a Refit interface so that it can be injected. The older `AddRefitClient<T>()` needs another package, for reflection.
+- Refit asks for a base address even if every request brings its complete address with `[Url]`.
+- Refit sets the network handler of its clients itself and ignores one from `ConfigureHttpClientDefaults`. Tests must replace it with `PostConfigureAll<HttpClientFactoryOptions>`, or they would call the real shops.
+- `ConfigureHttpClientDefaults` also applies to the export of metrics over HTTP, which our request limit would then cut off. The shared handlers are therefore added to each client of a source.
+- A singleton that takes a Refit client would keep the same HTTP client forever, so everything that takes one is transient.
 - The standard resilience handler checks its own settings at startup, but retries `429` unless told otherwise. Its circuit breaker needs 100 requests in 30 seconds, so with our limit it never opens.
 - A list of settings silently leaves out entries it can't read, unless `ErrorOnUnknownConfiguration` is set. The section may then contain only what its class knows. That rules it out as a default: two classes read `Cache`, and `Http` also contains `Http:Resilience`.
 - Annotations inside a list are only checked if the property that holds the list has `[ValidateEnumeratedItems]`.
@@ -98,7 +105,7 @@ Approving this plan approves these:
 | | `Settings` | `ISettings`, `AddSettings<T>()`, `[Positive]` |
 | | `Logging` | `LogTemplates` |
 | Infrastructure | `Sources` | The five gateways, `SourceMetrics` |
-| | `Http` | The one HTTP client of all sources, its handlers, `SourceJson` |
+| | `Http` | What the HTTP clients of all sources share: the handlers and `SourceJson` |
 | | `Shops`, `Currencies` | One connector for each shop system, `ShopRepository` and its settings, Frankfurter |
 | | `Statistics`, `Auth` | The stores in memory, `AnomalyService`, `JwtIssuer` |
 | Api | One folder per feature | Endpoints, requests, answers and a mapper |
@@ -278,30 +285,47 @@ public sealed class AnomalyMonitor(
 ### Task 4: HTTP and JSON (points 3, 6, 7, 8, 14)
 
 **Files** (in `src/ShopApiAggregator.Infrastructure/`):
-- Create: `Http/SourceHttpClient.cs`, `Http/SourceJson.cs`, `Http/BufferingHandler.cs`
-- Modify: `Http/SourceHttpClientRegistration.cs`, `Http/HttpSettings.cs`, `Http/StatisticsHandler.cs`, `Shops/ProductReader.cs`, `Shops/ShopRegistration.cs`, both connectors and their Refit interfaces, `Currencies/ExchangeRateRegistration.cs`, `Currencies/Frankfurter/{FrankfurterSource,IFrankfurterApi}.cs`, `Sources/PausingSourceGateway.cs`, `InfrastructureRegistration.cs`, and `src/ShopApiAggregator.Api/appsettings.json`
+- Create: `Http/SourceJson.cs`, `Http/BufferingHandler.cs`
+- Modify: `Http/SourceHttpClientRegistration.cs`, `Http/HttpSettings.cs`, `Http/StatisticsHandler.cs`, `Shops/ProductReader.cs`, `Shops/ShopRegistration.cs`, both connectors, the three Refit interfaces, `Currencies/ExchangeRateRegistration.cs`, `Currencies/Frankfurter/FrankfurterSource.cs`, `Sources/{PausingSourceGateway,SourceGatewayRegistration}.cs`, `InfrastructureRegistration.cs`, and `src/ShopApiAggregator.Api/appsettings.json`
+- Packages: `Refit.HttpClientFactory` instead of `Refit` in `Directory.Packages.props`, in Infrastructure and in its tests
 - Delete: `Http/RequestLimiter.cs`, `Http/RequestLimitHandler.cs`, `Http/RequestLimitReachedException.cs`, `Shops/Shopify/ShopifyJson.cs`, `Shops/WooCommerce/WooCommerceJson.cs`, `Currencies/Frankfurter/FrankfurterJson.cs`
-- Test: adapt `Http/SourceHttpClientTests.cs`, `Http/StatisticsHandlerTests.cs`, `Http/TestSourceClient.cs`, `TestServices.cs`, `FakeClientFactory.cs`, `Shops/FakeShop.cs`, `Sources/ITestApi.cs`, `Http/SourceHttpClientRegistrationTests.cs`, the tests that use them, and `ApiFactory.cs` in the Api tests; delete `Http/RequestLimiterTests.cs`
-- Docs: `README.md`, `src/ShopApiAggregator.Infrastructure/README.md`
+- Test: adapt `Http/SourceHttpClientTests.cs`, `Http/StatisticsHandlerTests.cs`, `Http/TestSourceClient.cs`, `TestServices.cs` (becomes `TestSettings.cs`), `FakeClientFactory.cs` (becomes `FakeApi.cs`), `Shops/FakeShop.cs`, `Sources/ITestApi.cs`, `Http/SourceHttpClientRegistrationTests.cs`, the tests that use them, and `ApiFactory.cs` and `MetricsTests.cs` in the Api tests; delete `Http/RequestLimiterTests.cs`
+- Docs: `README.md`, `src/ShopApiAggregator.Infrastructure/README.md`, the design
 
 **Interfaces:**
 - Consumes: `StatisticsRecorder.RecordAsync` from Task 3.
 - Produces:
 
 ```csharp
-internal static class SourceHttpClient
-    const string Name = "Sources", SourceOption = "Source"
-    static TApi CreateApi<TApi>(this IHttpClientFactory clients, Uri address, JsonSerializerOptions json)
 internal static class SourceJson
     static JsonSerializerOptions CamelCase, SnakeCase // both reject missing and null values
-static IServiceCollection AddSourceHttp(this IServiceCollection services, IConfiguration configuration)
+static IServiceCollection AddSourceHttp(this IServiceCollection services)
+static IHttpClientBuilder AddSourceHandlers(this IHttpClientBuilder client, IConfiguration configuration)
+const string StatisticsHandler.Source // the option of a request that holds the name of its source
+// Refit interfaces, to be injected
+Task<ShopifySearchResponse> IShopifyApi.SearchProductsAsync( // IWooCommerceApi: the same, returns IReadOnlyList<JsonElement>
+    [Url] string address, [Property(StatisticsHandler.Source)] string shop,
+    [AliasAs("q")] string search, CancellationToken cancellationToken)
+Task<IReadOnlyList<FrankfurterRate>> IFrankfurterApi.GetRatesAsync( // GetCurrenciesAsync: the same
+    [Property(StatisticsHandler.Source)] string source, CancellationToken cancellationToken)
 IReadOnlyList<Offer> ProductReader.ReadAll<TProduct>(
     string shop, IReadOnlyList<JsonElement> products, JsonSerializerOptions json, Func<TProduct, Offer> convert)
 ```
 
 - `HttpSettings` keeps `RequestsPerMinute`, `DefaultPause` and `MaxPause`, all with `[Positive]`.
 
-- [ ] **Step 1: Adapt the tests.** The 11 tests in `SourceHttpClientTests` keep their numbers and prove that retry, timeouts, limit and statistics behave as before. Only the exception changes to Polly's `RateLimiterRejectedException`, and the setting to `Http:Resilience:TotalRequestTimeout:Timeout`. Add `Send_LimitReachedForOneShop_OtherShopStillWorks`: with one request per minute, a second one to `shop.test` throws, and one to `other.test` gets `200`. Replace the setting `Http:RetryDelay` in `ApiFactory` with `Http:Resilience:Retry:Delay`.
+- [x] **Step 1: Adapt the tests.** Begin with `ApiFactory`: it replaces the network with `PostConfigureAll<HttpClientFactoryOptions>` and sets `Http:Resilience:Retry:Delay` instead of `Http:RetryDelay`. Run the Api tests without a network (`unshare -rn`) before going on.
+
+  The 11 tests in `SourceHttpClientTests` keep their numbers and prove that retry, timeouts, limit and statistics behave as before. Only the exception changes to Polly's `RateLimiterRejectedException`, and the setting to `Http:Resilience:TotalRequestTimeout:Timeout`. `408` becomes a second case of the retry after a temporary error. New tests:
+
+  | Test | Proves |
+  |---|---|
+  | `Send_LimitReachedForOneShop_OtherShopStillWorks` | With one request per minute, a second one to `shop.test` throws, and one to `other.test` gets `200` |
+  | `SearchAsync_Products_NamesTheShopInTheRequest`, for both connectors | The statistics find the name of the shop. The Frankfurter tests check the same |
+  | `SearchAsync_AddressWithPath_KeepsThePath`, for both connectors | `https://shop.test/en` and `https://shop.test/en/` both keep `/en` |
+  | `MetricsTests.Export_OverHttp_HasNoRequestLimit` | With one request per minute, the client of the metrics exporter can still send two |
+
+  `AddShops_ValidSettings_GivesEachShopItsOwnClient` goes, because the shops of one system share a client.
 
   `SourceHttpClientRegistrationTests` keep their three tests for the settings that are left. Two new cases in `AddSourceHttp_InvalidSetting_FailsAtStartupNamingTheSetting` show that the library checks its own settings at startup:
 
@@ -310,8 +334,8 @@ IReadOnlyList<Offer> ProductReader.ReadAll<TProduct>(
   | `Http:Resilience:AttemptTimeout:Timeout` | `00:00:13` | `Attempt Timeout: 13s` |
   | `Http:Resilience:TotalRequestTimeout:Timeout` | `20`, which means 20 days | `TotalRequestTimeout` |
 
-- [ ] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Infrastructure.Tests`. Expected: FAIL, `SourceHttpClient` doesn't exist.
-- [ ] **Step 3: Implement the client.** The order of the handlers matters: limit and statistics come after the retry, so they see every attempt.
+- [x] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Infrastructure.Tests`. Expected: FAIL, `StatisticsHandler.Source` doesn't exist.
+- [x] **Step 3: Implement `AddSourceHandlers`.** The order of the handlers matters: limit and statistics come after the retry, so they see every attempt.
 
   ```csharp
   client.AddHttpMessageHandler<CallerTokenHandler>();
@@ -327,7 +351,16 @@ IReadOnlyList<Offer> ProductReader.ReadAll<TProduct>(
   ```
 
   The limiter allows `context.GetOptions<HttpSettings>().RequestsPerMinute` in one minute with 60 segments, and is disposed in `context.OnPipelineDisposed`. `BufferingHandler` loads the whole body, which `StatisticsHandler` did so far.
-- [ ] **Step 4: Implement the rest.** The Refit methods get `[Property(SourceHttpClient.SourceOption)] string shop` (`source` for Frankfurter), from which `StatisticsHandler` takes the name. The connectors and Frankfurter create their client with `CreateApi`. In `appsettings.json`:
+- [x] **Step 4: Let Refit create the clients.** `AddShops` registers one for each shop system:
+
+  ```csharp
+  services.AddRefitGeneratedClient<IShopifyApi>(
+          new RefitSettings(new SystemTextJsonContentSerializer(SourceJson.CamelCase)), nameof(ShopKind.Shopify))
+      .ConfigureHttpClient(http => http.BaseAddress = NoAddress) // https://shop.invalid/, because Refit asks for one
+      .AddSourceHandlers(configuration);
+  ```
+
+  `AddExchangeRates` does the same with `SourceJson.SnakeCase` and the address from `ExchangeRateSettings`. The connectors and `FrankfurterSource` take the interface in their constructor and are transient. The registrations of `TimeProvider.System` in Infrastructure go, because `AddApplication` has one. In `appsettings.json`:
 
   ```json
   "Http": {
@@ -347,9 +380,9 @@ IReadOnlyList<Offer> ProductReader.ReadAll<TProduct>(
   }
   ```
 
-- [ ] **Step 5: Run** all tests. Expected: PASS.
-- [ ] **Step 6: Update the documents.** README: the three rows in the settings table. README of Infrastructure: the row `Http`, and that a new source gets everything by using `CreateApi`.
-- [ ] **Step 7: Stop for the review.** Then commit: `Use the resilience library for limits and timeouts`
+- [x] **Step 5: Run** all tests. Expected: PASS.
+- [x] **Step 6: Update the documents.** README: the three rows in the settings table, the retry of `408`, and the Refit interface under "Adding a shop". README of Infrastructure: the row `Http`, and that a new source gets the timeouts, retry, limit and statistics with `AddSourceHandlers`. Design: the retry of `408`.
+- [x] **Step 7: Stop for the review.** Then commit: `Inject Refit clients and use the resilience library`
 
 ### Task 5: Shops (points 2, 4, 5, 8, 10)
 
@@ -364,7 +397,7 @@ Today every shop is a connector that is built by hand at startup. Afterwards a s
 - Docs: `README.md` (the settings table and "Adding a shop"), the READMEs of Application and Infrastructure, spec ("Settings are validated at startup")
 
 **Interfaces:**
-- Consumes: `CreateApi` and `SourceJson` from Task 4.
+- Consumes: `IShopifyApi`, `IWooCommerceApi` and their registrations from Task 4.
 - Produces:
 
 ```csharp
@@ -403,19 +436,19 @@ internal sealed class ShopRepository(IOptions<ShopCatalogSettings> settings) : I
 
   `ShopifyConnectorTests.SearchAsync_NoCurrencyInTheSettings_ThrowsNamingTheShop` expects an `InvalidOperationException` with `Shop needs a currency`. `InfrastructureRegistrationTests` also check that there is a connector for every `ShopKind`.
 - [ ] **Step 2: Run** `dotnet build tests/ShopApiAggregator.Infrastructure.Tests`. Expected: FAIL, `IShopRepository` doesn't exist.
-- [ ] **Step 3: Implement.** `AddShops(this IServiceCollection services)` has no logic left:
+- [ ] **Step 3: Implement.** `AddShops(this IServiceCollection services, IConfiguration configuration)` keeps the two Refit clients and has no logic left:
 
   ```csharp
   services.AddSettings<ShopCatalogSettings>(binder => binder.ErrorOnUnknownConfiguration = true);
   services.AddSingleton<IShopRepository, ShopRepository>();
   services.AddSingleton<ProductReader>();
-  services.AddSingleton<IShopConnector, ShopifyConnector>();
-  services.AddSingleton<IShopConnector, WooCommerceConnector>();
+  services.AddTransient<IShopConnector, ShopifyConnector>();
+  services.AddTransient<IShopConnector, WooCommerceConnector>();
   ```
 
   In `appsettings.json`, the list moves into its section: `"ShopCatalog": { "Shops": [ … ] }`. `OfferSearch` picks the connector whose `Kind` is that of the shop. In both connectors, `ToOffer` and its helpers move into `SearchAsync`, which is then the only method. `StatisticsReport` and the two Api classes use `IShopRepository`.
 - [ ] **Step 4: Run** all tests. Expected: PASS.
-- [ ] **Step 5: Update the documents.** README: `Shops` becomes `ShopCatalog:Shops`, and step 3 of "Adding a shop" becomes: register the connector in `ShopRegistration.AddShops`. Spec: settings are checked by annotations at startup, and a shop that is incomplete or can't be read stops the application with a message that names the setting.
+- [ ] **Step 5: Update the documents.** README: `Shops` becomes `ShopCatalog:Shops`, and the last step of "Adding a shop" becomes: register the connector in `ShopRegistration.AddShops`. Spec: settings are checked by annotations at startup, and a shop that is incomplete or can't be read stops the application with a message that names the setting.
 - [ ] **Step 6: Stop for the review.** Then commit: `Read the shops like all other settings`
 
 ### Task 6: Search rules in Domain (points 2, 5, 6, 7)
@@ -578,7 +611,7 @@ static IServiceCollection AddAccessTokenCheck(this IServiceCollection services) 
 
 **Files:** whatever the checks find, and `docs/superpowers/plans/2026-12-30-shop-offers-aggregator.md` (one line at the top: the code was reworked afterwards, with a link to this plan).
 
-- [ ] **Step 1: Search the code** for what should be gone. Expected: no result.
+- [ ] **Step 1: Search the code** for what should be gone. Expected: one result, the address of Frankfurter in `ExchangeRateRegistration`.
 
   ```bash
   grep -rnE 'JsonSerializerContext|lock \(|new Lock|GetRequiredService|\.Validate\(|\bFrom\(|null!' src --include=*.cs
@@ -591,6 +624,6 @@ static IServiceCollection AddAccessTokenCheck(this IServiceCollection services) 
   grep -nE 'SigningKeyProvider|\bTokenIssuer|RefreshTokenStore|CachedValue|RequestLimiter|CreateConnector|Http:(AttemptTimeout|TotalTimeout|RetryDelay)' README.md src/*/README.md tests/README.md docs/superpowers/specs/*.md .env.sample compose.yaml
   ```
 
-- [ ] **Step 4: Run all tests three times.** Expected: PASS, each in about 2 seconds. While preparing this plan, one run took 12 seconds and couldn't be repeated in 39 more; if it happens again, find the cause.
+- [ ] **Step 4: Run all tests three times.** Expected: PASS, each in about 2 seconds. While preparing this plan, one run took 12 seconds. The cause is probably `MetricsTests`: on a busy computer, its flush can wait up to 10 seconds for an exporter without a collector.
 - [ ] **Step 5: Start the application** in Development and try everything that calls no shop: log in, refresh twice with the same token (`200`, then `401`), `/shops`, `/statistics`, and the offers with `search=a` and with `minPrice=abc` (`400`, and no error in the log).
 - [ ] **Step 6: Stop for the review.** Then commit: `Bring the documents up to date`

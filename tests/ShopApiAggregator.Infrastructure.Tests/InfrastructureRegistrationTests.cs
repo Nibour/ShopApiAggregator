@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -85,15 +84,12 @@ public class InfrastructureRegistrationTests
         where T : class => provider.GetRequiredService<IOptions<T>>().Value;
 
     /// <summary>Registers everything, and checks that nothing it needs is missing.</summary>
-    private static ServiceProvider CreateProvider(params (string Setting, string Value)[] overrides)
+    private static ServiceProvider CreateProvider(params (string Setting, string Value)[] replaced)
     {
-        var configuration = new ConfigurationBuilder()
-            .AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"))
-            .AddInMemoryCollection(overrides.Select(item => KeyValuePair.Create(item.Setting, (string?)item.Value)))
-            .Build();
+        var configuration = TestSettings.Read(replaced);
 
         return new ServiceCollection()
-            .AddSingleton<IConfiguration>(configuration)
+            .AddSingleton(configuration)
             .AddLogging()
             .AddApplication()
             .AddInfrastructure(configuration)

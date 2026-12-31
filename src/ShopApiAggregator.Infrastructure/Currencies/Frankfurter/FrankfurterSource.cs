@@ -1,14 +1,13 @@
-using Refit;
 using ShopApiAggregator.Application.Sources;
 using ShopApiAggregator.Domain.Currencies;
 
 namespace ShopApiAggregator.Infrastructure.Currencies.Frankfurter;
 
 /// <summary>Gets exchange rates and currencies from Frankfurter.</summary>
-/// <param name="clients">Creates the HTTP client.</param>
-internal sealed class FrankfurterSource(IHttpClientFactory clients) : IExchangeRateSource
+/// <param name="api">The API of Frankfurter.</param>
+internal sealed class FrankfurterSource(IFrankfurterApi api) : IExchangeRateSource
 {
-    /// <summary>The name of the source, which is also the name of its HTTP client.</summary>
+    /// <summary>The name of the source.</summary>
     public const string ApiName = "Frankfurter";
 
     /// <summary>The currency all rates are against.</summary>
@@ -25,8 +24,7 @@ internal sealed class FrankfurterSource(IHttpClientFactory clients) : IExchangeR
     /// <remarks>An answer without rates is an error, because it would otherwise be reused for hours.</remarks>
     public async Task<ExchangeRates> GetRatesAsync(CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient(ApiName);
-        var answer = await CreateApi(client).GetRatesAsync(cancellationToken);
+        var answer = await api.GetRatesAsync(ApiName, cancellationToken);
         var rates = new Dictionary<string, decimal> { [BaseCurrency] = 1 };
 
         foreach (var rate in answer.Where(rate => rate.Rate > 0))
@@ -44,8 +42,7 @@ internal sealed class FrankfurterSource(IHttpClientFactory clients) : IExchangeR
     /// <remarks>An answer without currencies is an error, because users could then choose none for hours.</remarks>
     public async Task<IReadOnlyList<Currency>> GetCurrenciesAsync(CancellationToken cancellationToken)
     {
-        using var client = clients.CreateClient(ApiName);
-        var answer = await CreateApi(client).GetCurrenciesAsync(cancellationToken);
+        var answer = await api.GetCurrenciesAsync(ApiName, cancellationToken);
         var currencies = answer
             .Where(currency => currency.Type == CurrencyType)
             .Select(currency => new Currency(currency.IsoCode.ToUpperInvariant(), currency.Name))
@@ -55,10 +52,4 @@ internal sealed class FrankfurterSource(IHttpClientFactory clients) : IExchangeR
             ? currencies
             : throw new InvalidDataException($"{ApiName} sent no currencies.");
     }
-
-    /// <summary>Creates the typed client.</summary>
-    /// <param name="client">The HTTP client it uses.</param>
-    /// <returns>The typed client.</returns>
-    private static IFrankfurterApi CreateApi(HttpClient client) =>
-        RestService.ForGenerated<IFrankfurterApi>(client, FrankfurterJson.Default);
 }
